@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BarChart, LineChart } from "./charts";
 import {
   BUILD_PHASES,
@@ -18,9 +18,12 @@ import {
 } from "./data";
 
 type View = "gate" | "hub" | "prospek" | "hdj" | "internal";
+type Role = "jy" | "staff";
 type ProspekTab = "overview" | "dc" | "harvester" | "team";
 type HdjTab = "overview" | "lanes" | "projects" | "defence";
 type InternalTab = "overview" | "people" | "finance" | "system";
+
+const FIXTURE_ID = "p0-fixture-unverified-2026-11-29";
 
 function ProspekLogo() {
   return (
@@ -54,14 +57,26 @@ function ProspekLogo() {
   );
 }
 
+function DemoBanner() {
+  return (
+    <div className="demo-banner" role="status">
+      DEMO · 未核实 · 不是账、不是 CRM、不是成交 · {FIXTURE_ID}
+    </div>
+  );
+}
+
 function TopBar({
   view,
   user,
+  role,
   onNav,
+  onRole,
 }: {
   view: View;
   user: string;
+  role: Role;
   onNav: (v: View) => void;
+  onRole: (r: Role) => void;
 }) {
   if (view === "gate") return null;
   return (
@@ -87,38 +102,60 @@ function TopBar({
         </div>
         <div>
           <strong>JY Command Hub</strong>
-          <span>{user || "Boss JY"} · Group OS shell</span>
+          <span>
+            {user || "Boss JY"} · {role === "jy" ? "JY" : "Staff"} shell
+          </span>
         </div>
       </button>
       <div className="top-actions">
-        {view !== "hub" && (
-          <button className="chip ghost-back" type="button" onClick={() => onNav("hub")}>
-            ← Hub
-          </button>
-        )}
         <button
-          className={`chip ${view === "prospek" ? "active" : ""}`}
+          className={`chip ${role === "jy" ? "active" : ""}`}
           type="button"
-          onClick={() => onNav("prospek")}
+          onClick={() => onRole("jy")}
+          title="JY sees defence gate + cash DEMO"
         >
-          Prospek
+          JY
         </button>
         <button
-          className={`chip ${view === "hdj" ? "active" : ""}`}
+          className={`chip ${role === "staff" ? "active" : ""}`}
           type="button"
-          onClick={() => onNav("hdj")}
+          onClick={() => onRole("staff")}
+          title="Staff omits defence / cash DEMO / JY-only"
         >
-          HDJ
-        </button>
-        <button
-          className={`chip ${view === "internal" ? "active" : ""}`}
-          type="button"
-          onClick={() => onNav("internal")}
-        >
-          Internal
+          Staff
         </button>
       </div>
     </header>
+  );
+}
+
+function BottomNav({
+  view,
+  onNav,
+}: {
+  view: View;
+  onNav: (v: View) => void;
+}) {
+  if (view === "gate") return null;
+  const items: { id: View; label: string }[] = [
+    { id: "hub", label: "总览" },
+    { id: "prospek", label: "前程" },
+    { id: "hdj", label: "HDJ" },
+    { id: "internal", label: "内务" },
+  ];
+  return (
+    <nav className="bottom-nav" aria-label="Primary">
+      {items.map((it) => (
+        <button
+          key={it.id}
+          type="button"
+          className={view === it.id ? "active" : ""}
+          onClick={() => onNav(it.id)}
+        >
+          {it.label}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -176,11 +213,21 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
         </p>
       </div>
 
+      <div className="paused-shelf">
+        <div className="paused-label">暂停架 · Paused shelf · 结构已核实</div>
+        <div className="paused-chips">
+          <span className="tag">火宝 Firebot</span>
+          <span className="tag">关爱机器人 Care robots</span>
+          <span className="tag">无 JY 书面重启不进管线</span>
+        </div>
+      </div>
+
       <div className="pulse-strip">
         {HUB_PULSE.map((p) => (
           <div className="pulse-card" data-tone={p.tone} key={p.id}>
             <div className="label">
               {p.label} · {p.zh}
+              <span className="verify-chip demo">DEMO · 未核实</span>
             </div>
             <div className="value">{p.value}</div>
             <div className="detail">{p.detail}</div>
@@ -414,10 +461,26 @@ function ProspekPortal() {
   );
 }
 
-function HdjPortal() {
+function HdjPortal({ role }: { role: Role }) {
   const [tab, setTab] = useState<HdjTab>("overview");
   const [lane, setLane] = useState(HDJ_LANES[0].id);
-  const active = useMemo(() => HDJ_LANES.find((l) => l.id === lane)!, [lane]);
+  const lanes = useMemo(
+    () => (role === "staff" ? HDJ_LANES.filter((l) => l.id !== "defence") : HDJ_LANES),
+    [role],
+  );
+  const active = useMemo(
+    () => lanes.find((l) => l.id === lane) ?? lanes[0],
+    [lane, lanes],
+  );
+  const tabs =
+    role === "staff"
+      ? ([["overview", "总览"], ["lanes", "七车道"], ["projects", "项目焦点"]] as const)
+      : ([["overview", "总览"], ["lanes", "七车道"], ["projects", "项目焦点"], ["defence", "军用闸门"]] as const);
+
+  useEffect(() => {
+    if (role === "staff" && tab === "defence") setTab("overview");
+    if (role === "staff" && lane === "defence") setLane("command");
+  }, [role, tab, lane]);
 
   return (
     <div className="portal-page">
@@ -436,15 +499,12 @@ function HdjPortal() {
         </div>
       </div>
 
+      {role === "staff" ? (
+        <div className="callout warn">Staff 视图：Defence 车道与军用闸门已从响应中省略（P0 模拟 API omit）。</div>
+      ) : null}
+
       <div className="tabs">
-        {(
-          [
-            ["overview", "总览"],
-            ["lanes", "七车道"],
-            ["projects", "项目焦点"],
-            ["defence", "军用闸门"],
-          ] as const
-        ).map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -491,7 +551,7 @@ function HdjPortal() {
       {tab === "lanes" && (
         <>
           <div className="lane-grid" style={{ marginBottom: 16 }}>
-            {HDJ_LANES.map((l) => (
+            {lanes.map((l) => (
               <button
                 key={l.id}
                 type="button"
@@ -541,7 +601,7 @@ function HdjPortal() {
         </div>
       )}
 
-      {tab === "defence" && (
+      {tab === "defence" && role === "jy" && (
         <div className="panel">
           <div className="callout warn">
             Staff leak 目标 = 0。国家/剧场 token、金额、敏感附件默认对 Staff 404。本原型不展示任何真实军用细节。
@@ -572,8 +632,17 @@ function HdjPortal() {
   );
 }
 
-function InternalPortal() {
+function InternalPortal({ role }: { role: Role }) {
   const [tab, setTab] = useState<InternalTab>("overview");
+  const tabs =
+    role === "staff"
+      ? ([["overview", "总览"], ["people", "人事"], ["system", "制度地图"]] as const)
+      : ([["overview", "总览"], ["people", "人事"], ["finance", "财务"], ["system", "制度地图"]] as const);
+
+  useEffect(() => {
+    if (role === "staff" && tab === "finance") setTab("overview");
+  }, [role, tab]);
+
   return (
     <div className="portal-page">
       <div className="portal-header">
@@ -581,7 +650,7 @@ function InternalPortal() {
           <h1>Internal</h1>
           <div className="sub">
             集团内部真相层：人、钱、制度目录，以及以后接入你现有 accounting / HR 系统的位置。含{" "}
-            {COMPANIES.blek.short} 编制。
+            {COMPANIES.blek.short} 编制。账源候选：Bukku 或会计师 SQL（P1 确认）。
           </div>
           <div className="legal-line">
             Shared address · {COMPANIES.prospek.address}
@@ -592,15 +661,12 @@ function InternalPortal() {
         </div>
       </div>
 
+      {role === "staff" ? (
+        <div className="callout warn">Staff 视图：财务 DEMO 与利润分享字段已省略。</div>
+      ) : null}
+
       <div className="tabs">
-        {(
-          [
-            ["overview", "总览"],
-            ["people", "人事"],
-            ["finance", "财务"],
-            ["system", "制度地图"],
-          ] as const
-        ).map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -693,18 +759,18 @@ function InternalPortal() {
         </div>
       )}
 
-      {tab === "finance" && (
+      {tab === "finance" && role === "jy" && (
         <div className="panel">
-          <div className="demo-flag">DEMO · replace with real 13-week cash from folder 06</div>
+          <div className="demo-flag">DEMO · replace with real 13-week cash from folder 06 / Bukku</div>
           <h3>13-week cash sketch</h3>
-          <div className="caption">In vs Out · RM thousands · illustrative only</div>
+          <div className="caption">In vs Out · RM thousands · illustrative only · 利润分享 P0 不计算</div>
           <LineChart
             categories={CASH_13W_DEMO.categories}
             series={CASH_13W_DEMO.series}
             colors={["#7A9E7E", "#C4784A"]}
           />
           <div className="callout warn" style={{ marginTop: 16 }}>
-            真实应收、到账、分账与项目毛利应来自「06_财务与收款」主控表 / 你的 accounting 系统——本页不发明数字。
+            真实应收、到账、分账与项目毛利应来自「06_财务与收款」主控表 / accounting 系统——本页不发明数字。基金余额在 Prospek OS，P0 不显示。
           </div>
         </div>
       )}
@@ -730,6 +796,7 @@ function InternalPortal() {
 export default function App() {
   const [view, setView] = useState<View>("gate");
   const [user, setUser] = useState("JY");
+  const [role, setRole] = useState<Role>("jy");
 
   const atmosphere =
     view === "prospek" ? "prospek" : view === "hdj" ? "hdj" : view === "internal" ? "internal" : "hub";
@@ -741,8 +808,11 @@ export default function App() {
       <TopBar
         view={view}
         user={user}
+        role={role}
         onNav={(v) => setView(v)}
+        onRole={setRole}
       />
+      {view !== "gate" ? <DemoBanner /> : null}
       {view === "gate" && (
         <Gate
           onEnter={(name) => {
@@ -753,8 +823,9 @@ export default function App() {
       )}
       {view === "hub" && <Hub onOpen={setView} />}
       {view === "prospek" && <ProspekPortal />}
-      {view === "hdj" && <HdjPortal />}
-      {view === "internal" && <InternalPortal />}
+      {view === "hdj" && <HdjPortal role={role} />}
+      {view === "internal" && <InternalPortal role={role} />}
+      <BottomNav view={view} onNav={setView} />
     </div>
   );
 }
