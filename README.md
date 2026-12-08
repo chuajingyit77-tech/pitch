@@ -48,3 +48,12 @@ node council/build.mjs      # 由 council/index.html（Artifact 形态的源文�
 ```
 
 `council/index.html` 是唯一的源文件；`docs/` 下的文件由构建生成，不要手改。
+
+## 起身（运动提醒）
+
+`qishen/index.html` 是一个发布为 claude.ai Artifact 的手机小应用：到点提醒，打开后选当下的环境（工位、客厅、床上、户外、通勤、镜子前、厨房），推荐合适的短时运动并计时跟练（仰卧起坐、核心、脸部操、太极、八段锦、肩颈、护眼、呼吸）。
+
+- 数据存在 Artifact 的云端数据库（`app/profile`、`app/plan`、`app/coach`、`sources/*`、`days/*`），Claude 可以读写。
+- 页面内直接调用登录的 Claude 生成专属动作、点评每周记录，并有语音带练。
+- 提醒通过 Google 日历连接器写成重复日程，由日历 App 弹窗。
+- 在“目标”里添加的链接由 Claude Code 对话里的 Claude 去读，再把要点和动作写回 `sources/*` 与 `app/plan`。
