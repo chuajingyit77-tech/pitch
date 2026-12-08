@@ -207,32 +207,7 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
       <div className="hub-hero">
         <div className="eyebrow">All holdings · one glance</div>
         <h1>Command Hub</h1>
-        <p>
-          先看全局脉搏，再点发光门户进入各公司延伸。Prospek 做带电地块与收果机；HDJ
-          做无人机作战系统；Internal 看人、钱、制度与集团目录。
-        </p>
-      </div>
-
-      <div className="paused-shelf">
-        <div className="paused-label">暂停架 · Paused shelf · 结构已核实</div>
-        <div className="paused-chips">
-          <span className="tag">火宝 Firebot</span>
-          <span className="tag">关爱机器人 Care robots</span>
-          <span className="tag">无 JY 书面重启不进管线</span>
-        </div>
-      </div>
-
-      <div className="pulse-strip">
-        {HUB_PULSE.map((p) => (
-          <div className="pulse-card" data-tone={p.tone} key={p.id}>
-            <div className="label">
-              {p.label} · {p.zh}
-              <span className="verify-chip demo">DEMO · 未核实</span>
-            </div>
-            <div className="value">{p.value}</div>
-            <div className="detail">{p.detail}</div>
-          </div>
-        ))}
+        <p>点进发光门户，进入 Prospek / HDJ / Internal。</p>
       </div>
 
       <div className="portal-grid">
@@ -288,19 +263,44 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
         </button>
       </div>
 
-      <div className="phase-grid">
-        {BUILD_PHASES.map((ph) => (
-          <div className="phase" key={ph.id}>
-            <div className="id">{ph.id}</div>
-            <h4>{ph.title}</h4>
-            <ul>
-              {ph.items.map((it) => (
-                <li key={it}>{it}</li>
-              ))}
-            </ul>
+      <div className="pulse-strip">
+        {HUB_PULSE.map((p) => (
+          <div className="pulse-card" data-tone={p.tone} key={p.id}>
+            <div className="label">
+              {p.label} · {p.zh}
+              <span className="verify-chip demo">DEMO</span>
+            </div>
+            <div className="value">{p.value}</div>
+            <div className="detail">{p.detail}</div>
           </div>
         ))}
       </div>
+
+      <div className="paused-shelf">
+        <div className="paused-label">暂停架 · 结构已核实</div>
+        <div className="paused-chips">
+          <span className="tag">火宝 Firebot</span>
+          <span className="tag">关爱机器人 Care robots</span>
+          <span className="tag">无书面重启不进管线</span>
+        </div>
+      </div>
+
+      <details className="build-details">
+        <summary>落地路径 P0 → P1 → P2</summary>
+        <div className="phase-grid">
+          {BUILD_PHASES.map((ph) => (
+            <div className="phase" key={ph.id}>
+              <div className="id">{ph.id}</div>
+              <h4>{ph.title}</h4>
+              <ul>
+                {ph.items.map((it) => (
+                  <li key={it}>{it}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
