@@ -42,6 +42,7 @@ import {
   type Health,
   type SorEndpoint,
 } from "./federation";
+import { probeSorHealth, type LiveHealth } from "./health";
 
 type View = "gate" | "hub" | "prospek" | "hdj" | "internal";
 type Role = "jy" | "staff";
@@ -254,14 +255,23 @@ function Gate({ onEnter }: { onEnter: (name: string) => void }) {
   );
 }
 
-function SorHealthStrip() {
+function SorHealthStrip({ live }: { live: LiveHealth[] | null }) {
+  const rows = SORS.map((s) => {
+    const hit = live?.find((l) => l.id === s.id);
+    return {
+      id: s.id,
+      label: s.label,
+      health: hit?.health ?? s.health,
+      detail: hit?.detail ?? s.healthDetail,
+    };
+  });
   return (
     <div className="sor-strip" aria-label="Source of truth health">
-      {SORS.map((s) => (
+      {rows.map((s) => (
         <div className="sor-pill" data-health={s.health} key={s.id}>
           <span className="sor-name">{s.label}</span>
           <span className="sor-health">{healthLabel(s.health)}</span>
-          <span className="sor-detail">{s.healthDetail}</span>
+          <span className="sor-detail">{s.detail}</span>
         </div>
       ))}
     </div>
@@ -401,13 +411,17 @@ function Hub({
   session,
   leak,
   lastWrite,
+  liveHealth,
   onWrote,
+  onProbe,
 }: {
   onOpen: (v: Exclude<View, "gate" | "hub">) => void;
   session: HubSession;
   leak: LeakHarnessResult;
   lastWrite: WriteResult | null;
+  liveHealth: LiveHealth[] | null;
   onWrote: (r: WriteResult) => void;
+  onProbe: () => void;
 }) {
   return (
     <div className="hub">
@@ -437,7 +451,14 @@ function Hub({
         </div>
       ) : null}
 
-      <SorHealthStrip />
+      <div className="probe-row">
+        <button className="attn-act" type="button" onClick={onProbe}>
+          Probe SoR health
+        </button>
+        <span className="probe-hint">F1 bridge · npm run sor:prospek / sor:hdj</span>
+      </div>
+
+      <SorHealthStrip live={liveHealth} />
 
       <div className="portal-grid">
         <button className="portal-card prospek" type="button" onClick={() => onOpen("prospek")}>
@@ -1074,10 +1095,12 @@ export default function App() {
   const [lastWrite, setLastWrite] = useState<WriteResult | null>(
     () => listWriteLog()[0] ?? null,
   );
+  const [liveHealth, setLiveHealth] = useState<LiveHealth[] | null>(null);
 
   useEffect(() => {
     seedMockIfEmpty();
     setLeak(runLeakHarness());
+    void probeSorHealth().then(setLiveHealth);
   }, []);
 
   const atmosphere =
@@ -1131,7 +1154,11 @@ export default function App() {
           session={session}
           leak={leak}
           lastWrite={lastWrite}
+          liveHealth={liveHealth}
           onWrote={handleWrote}
+          onProbe={() => {
+            void probeSorHealth().then(setLiveHealth);
+          }}
         />
       )}
       {view === "prospek" && <ProspekPortal />}

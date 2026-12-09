@@ -7,8 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sor:prospek": "node sor-mocks/server.mjs --sor=prospek --port=18080",
+    "sor:hdj": "node sor-mocks/server.mjs --sor=hdj --port=18081",
+    "sor:probe": "node sor-mocks/probe.mjs"
   },
+
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

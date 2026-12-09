@@ -1214,6 +1214,20 @@ a {
   cursor: wait;
 }
 
+.probe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.probe-hint {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
 .sor-strip {
   display: grid;
   gap: 10px;

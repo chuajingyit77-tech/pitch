@@ -68,7 +68,7 @@ export const F0_DECISION = {
  * Marketing sites ≠ OS. Missing DNS on app/os/command subdomains = no named OS host yet.
  */
 export const F1_PROBE = {
-  probedAtMyt: "2026-12-09 11:15 Asia/Kuala_Lumpur",
+  probedAtMyt: "2026-12-09 11:26 Asia/Kuala_Lumpur",
   results: [
     {
       target: "http://127.0.0.1:8000/site",
@@ -95,8 +95,14 @@ export const F1_PROBE = {
       outcome: "DNS NXDOMAIN",
       note: "No named Prospek OS host published",
     },
+    {
+      target: "http://127.0.0.1:18080 + :18081 sor-mocks",
+      outcome: "F1 bridge",
+      note: "Separate mock SoR HTTP processes for live write path until Papu hosts exist",
+    },
   ],
-  acceptance: "F1 NOT MET — both OS need named HTTPS hosts before live deep-link",
+  acceptance:
+    "Production F1 NOT MET (Papu named HTTPS still missing). Dev F1 bridge = sor-mocks on :18080/:18081.",
 };
 
 function buildSors(): SorEndpoint[] {
@@ -297,11 +303,11 @@ export const FUSION_PHASES = [
   {
     id: "F1",
     title: "止血 · named host",
-    status: "blocked" as const,
+    status: "partial" as const,
     items: [
-      "Prospek 正式 HTTPS 入口 + 数据源核验",
-      "HDJ OS 恢复可达（非营销站）",
-      "设 VITE_PROSPEK_OS_HOST / VITE_HDJ_OS_HOST 即可切 live",
+      "生产 named HTTPS 仍缺（Papu）",
+      "Dev bridge: npm run sor:prospek / sor:hdj（分库分端口）",
+      "VITE_*_OS_HOST 指向 bridge 后 SoR 条显示 LIVE",
     ],
   },
   {
