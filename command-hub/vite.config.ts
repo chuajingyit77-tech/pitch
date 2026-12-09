@@ -29,6 +29,8 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5175,
+    // Cloudflare quick tunnel / Papu reverse-proxy Host headers
+    allowedHosts: true,
     proxy: {
       // Same-origin federation: Hub → SoR APIs (keeps databases separate)
       "/sor/prospek": {

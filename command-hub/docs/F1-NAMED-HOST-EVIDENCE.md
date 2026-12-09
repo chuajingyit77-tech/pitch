@@ -1,39 +1,36 @@
 # F1 named-host / federation evidence
 
-Probed **Asia/Kuala_Lumpur 2026-12-09 ~11:41**.
+Probed **Asia/Kuala_Lumpur 2026-12-09 ~11:46**.
 
-## Engineering fusion surface (same-origin Hub)
+## Single fusion named HTTPS (Hub shell)
+
+| Surface | URL |
+|---------|-----|
+| JY Command Hub (Cloudflare quick tunnel) | `https://obtained-banners-flexibility-cool.trycloudflare.com` |
+| Prospek SoR via Hub | `…/sor/prospek/api/healthz` → `{"status":"ok"}` |
+| HDJ SSO via Hub | `…/sor/hdj/api/auth/login` → JY CHUA / ceo |
+
+Quick tunnel is **ephemeral** (dies with VM). Production still needs Papu / Mac mini stable DNS.
+
+## Local engineering surface
 
 | Surface | URL | Notes |
 |---------|-----|-------|
-| JY Command Hub | `http://127.0.0.1:5175/` | Federated shell |
-| Prospek SoR (ECC) | Hub `/sor/prospek` → `:18080` | Separate Postgres `enterprise_cc` |
-| HDJ SoR | Hub `/sor/hdj` → `:18081` | Separate Postgres `hdj_drone` |
-| Prospek UI deck | Hub `/ui/prospek` → `:18180` | `@workspace/command-center` |
-| HDJ UI deck | Hub `/ui/hdj` → `:18181` | `@workspace/hdj-air` |
+| JY Command Hub | `http://127.0.0.1:5175/` | Vite `allowedHosts: true` for tunnel Host |
+| Prospek SoR (ECC) | Hub `/sor/prospek` → `:18080` | Postgres `enterprise_cc` |
+| HDJ SoR | Hub `/sor/hdj` → `:18081` | Postgres `hdj_drone` |
+| Prospek UI | Hub `/ui/prospek` → `:18180` | command-center |
+| HDJ UI | Hub `/ui/hdj` → `:18181` | hdj-air |
 
-Health via Hub proxy:
+## F3 / F4 isolation checks
 
-```
-GET /sor/prospek/api/healthz → {"status":"ok"}
-POST /sor/hdj/api/auth/login → JY CHUA / ceo (cookie Path=/)
-GET /sor/hdj/api/auth/me → ok
-```
-
-Live Attention pull (browser): `prospek=6 · hdj=5` tasks into Group Attention.
-
-## Cloudflare quick tunnel
-
-Ephemeral Hub tunnel may be started with:
-
-```bash
-cloudflared tunnel --url http://127.0.0.1:5175 --no-autoupdate
-```
-
-Quick tunnels die with the VM — **not** Papu production named HTTPS.
+- HDJ `[DEFENCE JY]` tasks stay on HDJ SoR only
+- Prospek/ECC task list has **zero** defence/classified titles
+- ECC writes stamp `assignee` + `X-Hub-*` + `company_context`
+- Laravel Prospek adapter ready (`VITE_PROSPEK_API_TOKEN` + `/site` detect) — binary still absent on Drive
 
 ## Caveats
 
-- Laravel Prospek Business AI still absent (Drive「Prospek OS 收件箱 / 系统」empty; asset sheet: 正式入口待 Papu 核). ECC is commercial task SoR stand-in.
-- Standing Rules v17: customer HDJ OS testing paused until Boss JY notifies.
-- Asset boundary: HDJ / Blek independent assets stay out of Prospek company Drive.
+- Laravel Prospek Business AI not in Drive `11_产品与源代码备份` (only ECC + HDJ OS zips)
+- Standing Rules v17: customer HDJ testing paused until Boss JY notifies
+- Asset boundary: HDJ / Blek independent assets stay out of Prospek company Drive
