@@ -12,6 +12,7 @@
  */
 
 import { configuredOsHosts } from "./env";
+import { LIVE_ASSIGNMENT_ATTENTION } from "./live/ceoOsSnapshot";
 
 export type SorId = "prospek" | "hdj" | "internal";
 export type Health = "live" | "stale" | "down" | "unverified" | "marketing_only";
@@ -348,9 +349,14 @@ export const FUSION_PHASES = [
   },
 ];
 
+/** Seed fixtures + verified sheet rows (CEO OS / Task Assignment). */
+export function allAttention(): AttentionItem[] {
+  return [...LIVE_ASSIGNMENT_ATTENTION, ...ATTENTION_SEED];
+}
+
 export function attentionForRole(
   role: "jy" | "staff",
-  items: AttentionItem[] = ATTENTION_SEED,
+  items: AttentionItem[] = allAttention(),
 ): AttentionItem[] {
   if (role === "jy") return items;
   return items.filter((i) => i.visibility === "all");

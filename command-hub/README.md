@@ -50,9 +50,15 @@ npm run dev
 ```bash
 cd command-hub
 npm install
+npm run sor:prospek &
+npm run sor:hdj &
+cp -n .env.example .env.local
+npm run test:gates
 npm run build
 npm run dev
 ```
+
+Papu production host checklist: `docs/PAPU-F1-HOST-HANDOFF.md`
 
 ## Brand
 

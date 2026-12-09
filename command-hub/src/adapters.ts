@@ -10,7 +10,7 @@
 
 import { configuredOsHosts } from "./env";
 import {
-  ATTENTION_SEED,
+  allAttention,
   type AttentionItem,
   type SorId,
   attentionForRole,
@@ -285,14 +285,14 @@ export async function writeProxy(
 }
 
 /** Staff-visible attention — defence / jy_only must be absent. */
-export function staffSafeAttention(items: AttentionItem[] = ATTENTION_SEED): AttentionItem[] {
+export function staffSafeAttention(items: AttentionItem[] = allAttention()): AttentionItem[] {
   return attentionForRole("staff", items);
 }
 
 /**
  * Leak harness: Staff view + Prospek store must not contain defence/JY-only facts.
  */
-export function runLeakHarness(items: AttentionItem[] = ATTENTION_SEED): LeakHarnessResult {
+export function runLeakHarness(items: AttentionItem[] = allAttention()): LeakHarnessResult {
   const staff = staffSafeAttention(items);
   const staffSeenDefence = staff.filter((i) => i.kind === "defence" || i.visibility === "jy_only").length;
   const staffSeenJyOnly = staff.filter((i) => i.visibility === "jy_only").length;

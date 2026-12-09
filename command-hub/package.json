@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "sor:prospek": "node sor-mocks/server.mjs --sor=prospek --port=18080",
     "sor:hdj": "node sor-mocks/server.mjs --sor=hdj --port=18081",
-    "sor:probe": "node sor-mocks/probe.mjs"
+    "sor:probe": "node sor-mocks/probe.mjs",
+    "test:gates": "node sor-mocks/gate-test.mjs"
   },
 
   "dependencies": {

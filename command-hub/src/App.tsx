@@ -10,11 +10,10 @@ import {
   HDJ_LANE_LOAD_DEMO,
   HDJ_LANES,
   HUB_PULSE,
-  INTERNAL_STAFF_BLEK,
-  INTERNAL_STAFF_CORE,
   PROSPEK_LINES,
   PROSPEK_TEAM,
 } from "./data";
+import { CEO_OS_SYNC, LIVE_STAFF } from "./live/ceoOsSnapshot";
 import {
   createSession,
   hrOwnerForPerson,
@@ -963,22 +962,24 @@ function InternalPortal({ role }: { role: Role }) {
       {tab === "overview" && (
         <>
           <div className="callout inn">
-            Internal 门户 = 你「另一套公司系统」的指挥壳：先把 CEO OS 花名册与 00–09
-            目录可视化，P1 再接 accounting/HR API。利润分享只在核实利润之后。
+            Internal = 只读聚合。CEO OS STAFF MASTER 已同步（{CEO_OS_SYNC.syncedAtMyt}）；TASK MASTER /
+            APPROVAL QUEUE 当时为空；派工注意力来自 Task Assignment DB。利润分享只在核实利润之后。
           </div>
           <div className="grid-3">
             <div className="panel">
               <h3>Core · JY line</h3>
-              <div className="caption">{INTERNAL_STAFF_CORE.length} active in CEO OS</div>
+              <div className="caption">
+                {LIVE_STAFF.filter((s) => !s.dept.includes("BLEK")).length} active in CEO OS
+              </div>
               <div className="v" style={{ fontFamily: "var(--font-display)", fontSize: 42 }}>
-                {INTERNAL_STAFF_CORE.length}
+                {LIVE_STAFF.filter((s) => !s.dept.includes("BLEK")).length}
               </div>
             </div>
             <div className="panel">
               <h3>Blek F&B</h3>
               <div className="caption">{COMPANIES.blek.legal}</div>
               <div className="v" style={{ fontFamily: "var(--font-display)", fontSize: 42 }}>
-                {INTERNAL_STAFF_BLEK.length}
+                {LIVE_STAFF.filter((s) => s.dept.includes("BLEK")).length}
               </div>
             </div>
             <div className="panel">
@@ -993,63 +994,37 @@ function InternalPortal({ role }: { role: Role }) {
       )}
 
       {tab === "people" && (
-        <div className="grid-2">
-          <div className="panel">
-            <h3>Core roster</h3>
-            <div className="caption">From CEO OS DATABASE · WhatsApp redacted</div>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th>Dept</th>
-                  <th>HR owner</th>
-                </tr>
-              </thead>
-              <tbody>
-                {INTERNAL_STAFF_CORE.map((s) => (
-                  <tr key={s.name}>
-                    <td>{s.name}</td>
-                    <td>{s.position}</td>
-                    <td>{s.dept}</td>
-                    <td>
-                      <span className={`owner-chip owner-${hrOwnerForPerson(s)}`}>
-                        {hrOwnerForPerson(s)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="panel">
+          <h3>CEO OS STAFF MASTER</h3>
+          <div className="caption">
+            Live sheet sync · WhatsApp redacted · HR owner = F0 mixed · {CEO_OS_SYNC.syncedAtMyt}
           </div>
-          <div className="panel">
-            <h3>Burger Blek crew</h3>
-            <div className="caption">
-              {COMPANIES.blek.reg} · reports ZQ · {COMPANIES.blek.mobile}
-            </div>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th>HR owner</th>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Dept</th>
+                <th>Reports</th>
+                <th>HR owner</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LIVE_STAFF.map((s) => (
+                <tr key={s.name}>
+                  <td>{s.name}</td>
+                  <td>{s.position}</td>
+                  <td>{s.dept}</td>
+                  <td>{s.reports}</td>
+                  <td>
+                    <span className={`owner-chip owner-${hrOwnerForPerson(s)}`}>
+                      {hrOwnerForPerson(s)}
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {INTERNAL_STAFF_BLEK.map((s) => (
-                  <tr key={s.name}>
-                    <td>{s.name}</td>
-                    <td>{s.position}</td>
-                    <td>
-                      <span className={`owner-chip owner-${hrOwnerForPerson(s)}`}>
-                        {hrOwnerForPerson(s)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
