@@ -306,9 +306,9 @@ export const FUSION_PHASES = [
     title: "止血 · named host",
     status: "partial" as const,
     items: [
-      "生产 named HTTPS 仍缺（Papu）",
-      "Dev bridge: npm run sor:prospek / sor:hdj（分库分端口）",
-      "VITE_*_OS_HOST 指向 bridge 后 SoR 条显示 LIVE",
+      "工程 F1：Drive HDJ-DRONE-OS :18081 + Enterprise-CC :18080 /api/healthz LIVE",
+      "生产 public named HTTPS 仍缺（Papu / Mac mini）",
+      "Standing Rules：对外 HDJ 客户测仍等 JY 通知",
     ],
   },
   {

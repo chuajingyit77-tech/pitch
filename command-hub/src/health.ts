@@ -8,6 +8,40 @@ export type LiveHealth = {
   atIso: string;
 };
 
+async function fetchHealth(base: string): Promise<{ ok: boolean; kind: string; detail: string }> {
+  const paths = ["/api/healthz", "/healthz", "/health"];
+  let lastErr = "no path tried";
+  for (const path of paths) {
+    try {
+      const res = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(2500) });
+      if (!res.ok) {
+        lastErr = `HTTP ${res.status} ${path}`;
+        continue;
+      }
+      const body = (await res.json()) as {
+        status?: string;
+        fixture?: boolean;
+        note?: string;
+        sor?: string;
+      };
+      if (body.fixture) {
+        return { ok: true, kind: "mock_bridge", detail: `LIVE mock bridge · ${base}${path}` };
+      }
+      if (body.status === "ok" || body.status === "OK") {
+        return { ok: true, kind: "real_os", detail: `LIVE real OS · ${base}${path}` };
+      }
+      return {
+        ok: true,
+        kind: "live",
+        detail: `LIVE · ${base}${path}${body.note ? ` · ${body.note}` : ""}`,
+      };
+    } catch (err) {
+      lastErr = err instanceof Error ? err.message : "error";
+    }
+  }
+  return { ok: false, kind: "down", detail: lastErr };
+}
+
 export async function probeSorHealth(): Promise<LiveHealth[]> {
   const hosts = configuredOsHosts();
   const out: LiveHealth[] = [];
@@ -23,34 +57,13 @@ export async function probeSorHealth(): Promise<LiveHealth[]> {
       });
       continue;
     }
-    try {
-      const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(2500) });
-      if (!res.ok) {
-        out.push({
-          id,
-          health: "down",
-          detail: `HTTP ${res.status} from ${base}`,
-          atIso: new Date().toISOString(),
-        });
-        continue;
-      }
-      const body = (await res.json()) as { fixture?: boolean; note?: string };
-      out.push({
-        id,
-        health: "live",
-        detail: body.fixture
-          ? `LIVE mock bridge · ${base}`
-          : `LIVE · ${base}${body.note ? ` · ${body.note}` : ""}`,
-        atIso: new Date().toISOString(),
-      });
-    } catch (err) {
-      out.push({
-        id,
-        health: "down",
-        detail: `${base} unreachable · ${err instanceof Error ? err.message : "error"}`,
-        atIso: new Date().toISOString(),
-      });
-    }
+    const hit = await fetchHealth(base);
+    out.push({
+      id,
+      health: hit.ok ? "live" : "down",
+      detail: hit.ok ? hit.detail : `${base} unreachable · ${hit.detail}`,
+      atIso: new Date().toISOString(),
+    });
   }
 
   out.push({

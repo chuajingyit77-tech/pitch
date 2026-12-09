@@ -3,6 +3,8 @@
 interface ImportMetaEnv {
   readonly VITE_PROSPEK_OS_HOST?: string;
   readonly VITE_HDJ_OS_HOST?: string;
+  readonly VITE_HDJ_OS_USER?: string;
+  readonly VITE_HDJ_OS_PASS?: string;
 }
 
 interface ImportMeta {

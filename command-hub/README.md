@@ -27,23 +27,25 @@ JY Phone → Command Hub (this app)
 | Phase | 状态 | 内容 |
 |-------|------|------|
 | F0 | done | mixed 合同主体 + 壳联邦 |
-| F1 | partial | 生产 named HTTPS 仍缺；dev bridge `sor-mocks` :18080/:18081 |
+| F1 | partial | 工程：真 OS API LIVE（ECC+HDJ-DRONE）；生产 public HTTPS 仍缺 |
 | F2 | done | SoR 健康条、Attention、深链占位 |
-| F3 | in progress | session + company_context + leak harness；live SSO stub on bridge |
-| F4 | in progress | writeProxy → bridge POST；拒绝 defence→Prospek |
+| F3 | in progress | Hub session + HDJ-DRONE-OS `/api/auth/login` SSO |
+| F4 | in progress | writeProxy → real `/api/tasks`；拒绝 defence→Prospek |
 | F5 | optional | Defence 隔离证明后才谈深合并 |
 
-## Live hosts (dev bridge)
+## Live hosts (real OS from Drive zips)
 
 ```bash
-npm run sor:prospek   # http://127.0.0.1:18080
-npm run sor:hdj       # http://127.0.0.1:18081
-cp .env.example .env.local
-npm run sor:probe
+# extract HDJ-DRONE-OS.zip + Enterprise-Command-Center.zip, then:
+bash scripts/boot-real-os.sh
+# start APIs on :18080 (ECC) and :18081 (HDJ) as printed
+cp -n .env.example .env.local
+npm run sor:probe && npm run test:gates
 npm run dev
 ```
 
-生产：把 `VITE_*_OS_HOST` 换成 Papu named HTTPS。未设置时退回浏览器 localStorage mock（仍分 key）。
+Fallback mock bridge: `npm run sor:prospek` / `sor:hdj`.  
+生产：Papu 把 named HTTPS 填进 `VITE_*_OS_HOST`（见 `docs/PAPU-F1-HOST-HANDOFF.md`）。
 
 ## Dev
 

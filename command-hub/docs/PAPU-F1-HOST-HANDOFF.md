@@ -1,6 +1,21 @@
 # Papu · F1 Named Host Handoff
 
-Asia/Kuala_Lumpur · Command Hub federation needs **real** Prospek OS + HDJ OS HTTPS hosts.
+Asia/Kuala_Lumpur · Command Hub federation needs **public named HTTPS** for Prospek + HDJ.
+
+## Engineering F1 (already done on agent VM)
+
+Drive zips restored and booted locally (separate Postgres DBs):
+
+| SoR | Source zip | Local API |
+|-----|------------|-----------|
+| HDJ | `HDJ-DRONE-OS.zip` | `http://127.0.0.1:18081/api/healthz` |
+| Prospek commercial bridge | `Enterprise-Command-Center.zip` | `http://127.0.0.1:18080/api/healthz` |
+
+Hub writes: ECC `POST /api/tasks`; HDJ login + `POST /api/tasks`. Defence never POSTs to ECC.
+
+Laravel Prospek Business AI (`:8000`) still not present in this workspace — handbook only. ECC stands in as commercial task SoR until Laravel host is published.
+
+Standing Rules: do **not** reopen customer-facing HDJ OS testing without JY notify. Local engineering boot ≠ operational go-live.
 
 ## Acceptance (production F1)
 

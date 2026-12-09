@@ -90,6 +90,130 @@ export function adapterModeFor(owner: SorId): "mock" | "live" {
   return "mock";
 }
 
+function hdjDevCredentials(): { username: string; password: string } {
+  const username = (import.meta.env.VITE_HDJ_OS_USER as string | undefined)?.trim() || "JY CHUA";
+  const password =
+    (import.meta.env.VITE_HDJ_OS_PASS as string | undefined)?.trim() || "hdj-jy-chua-dev";
+  return { username, password };
+}
+
+/**
+ * Live write against real Drive-sourced OS APIs:
+ *   Prospek side → Enterprise Command Center POST /api/tasks
+ *   HDJ side     → HDJ-DRONE-OS login + POST /api/tasks
+ * Falls back to mock-bridge POST /api/command-hub/write when present.
+ */
+async function liveOsWrite(
+  base: string,
+  owner: SorId,
+  session: HubSession,
+  req: WriteRequest,
+  classified: boolean,
+): Promise<WriteResult> {
+  // Prefer native OS task API; detect via /api/healthz
+  const health = await fetch(`${base}/api/healthz`, { signal: AbortSignal.timeout(2000) }).catch(
+    () => null,
+  );
+  const isRealOs = Boolean(health?.ok);
+
+  if (!isRealOs) {
+    const res = await fetch(`${base}/api/command-hub/write`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Hub-Account": session.accountId,
+        "X-Hub-Role": session.role,
+        "X-Hub-Company": session.companyContext,
+      },
+      body: JSON.stringify(req),
+    });
+    if (!res.ok) {
+      return { ok: false, reason: `live ${owner} HTTP ${res.status}` };
+    }
+    const body = (await res.json()) as { ownerRecordId?: string };
+    return {
+      ok: true,
+      mode: "live",
+      owner,
+      ownerRecordId: body.ownerRecordId ?? req.ownerRecordId,
+      echo: `live bridge write ${req.action}`,
+    };
+  }
+
+  if (classified && owner === "prospek") {
+    return {
+      ok: false,
+      reason: "REFUSED: classified/defence payload cannot enter Prospek SoR",
+    };
+  }
+
+  const titlePrefix =
+    req.action === "defence_unlock"
+      ? "[DEFENCE JY]"
+      : req.action === "approve_quote"
+        ? "[QUOTE]"
+        : "[HUB]";
+  const taskBody = {
+    title: `${titlePrefix} ${req.title}`.slice(0, 200),
+    status: "todo" as const,
+    priority: req.action === "defence_unlock" ? ("high" as const) : ("medium" as const),
+    description: `ownerRecordId=${req.ownerRecordId}; action=${req.action}; hub=${session.accountId}`,
+  };
+
+  if (owner === "hdj") {
+    if (req.action === "defence_unlock" && session.role !== "jy") {
+      return { ok: false, reason: "defence_unlock requires JY" };
+    }
+    const creds = hdjDevCredentials();
+    const login = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(creds),
+    });
+    if (!login.ok) {
+      return { ok: false, reason: `HDJ login HTTP ${login.status}` };
+    }
+    const res = await fetch(`${base}/api/tasks`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(taskBody),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      return { ok: false, reason: `HDJ tasks HTTP ${res.status}: ${text.slice(0, 160)}` };
+    }
+    const body = (await res.json()) as { id?: number | string };
+    return {
+      ok: true,
+      mode: "live",
+      owner: "hdj",
+      ownerRecordId: `hdj:task:${body.id ?? "?"}`,
+      echo: `live HDJ-DRONE-OS task ${req.action}`,
+    };
+  }
+
+  // Prospek commercial side = Enterprise Command Center (open API in this artifact)
+  const res = await fetch(`${base}/api/tasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(taskBody),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    return { ok: false, reason: `Prospek/ECC tasks HTTP ${res.status}: ${text.slice(0, 160)}` };
+  }
+  const body = (await res.json()) as { id?: number | string };
+  return {
+    ok: true,
+    mode: "live",
+    owner: "prospek",
+    ownerRecordId: `prospek:task:${body.id ?? "?"}`,
+    echo: `live Enterprise-Command-Center task ${req.action}`,
+  };
+}
+
 function readStore(key: string): SorRecord[] {
   try {
     const raw = localStorage.getItem(key);
@@ -215,33 +339,11 @@ export async function writeProxy(
 
   if (mode === "live") {
     const hosts = configuredOsHosts();
-    const base = req.owner === "prospek" ? hosts.prospek : hosts.hdj;
+    const base = req.owner === "prospek" ? hosts.prospek! : hosts.hdj!;
     try {
-      const res = await fetch(`${base}/api/command-hub/write`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Hub-Account": session.accountId,
-          "X-Hub-Role": session.role,
-          "X-Hub-Company": session.companyContext,
-        },
-        body: JSON.stringify(req),
-      });
-      if (!res.ok) {
-        const fail: WriteResult = { ok: false, reason: `live ${req.owner} HTTP ${res.status}` };
-        pushWriteLog(fail);
-        return fail;
-      }
-      const body = (await res.json()) as { ownerRecordId?: string };
-      const ok: WriteResult = {
-        ok: true,
-        mode: "live",
-        owner: req.owner,
-        ownerRecordId: body.ownerRecordId ?? req.ownerRecordId,
-        echo: `live write ${req.action}`,
-      };
-      pushWriteLog(ok);
-      return ok;
+      const result = await liveOsWrite(base, req.owner, session, req, classified);
+      pushWriteLog(result);
+      return result;
     } catch (err) {
       const fail: WriteResult = {
         ok: false,
