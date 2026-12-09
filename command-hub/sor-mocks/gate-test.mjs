@@ -67,6 +67,15 @@ if (kindP === "real" && kindH === "real") {
     body: JSON.stringify({ title: "gate hdj", priority: "high" }),
   });
   assert(task.ok, `F4 HDJ task create (${task.status}) cookie=${cookieHeader ? "yes" : "no"}`);
+
+  const listP = await fetch(`${PROSPEK}/api/tasks`);
+  const listH = await fetch(`${HDJ}/api/tasks`, {
+    headers: cookieHeader ? { Cookie: cookieHeader } : {},
+  });
+  const jp = listP.ok ? await listP.json() : null;
+  const jh = listH.ok ? await listH.json() : null;
+  assert(Array.isArray(jp) && jp.length > 0, `F2 live Attention pull Prospek tasks (${jp?.length ?? 0})`);
+  assert(Array.isArray(jh) && jh.length > 0, `F2 live Attention pull HDJ tasks (${jh?.length ?? 0})`);
 } else {
   // mock bridge gates
   async function post(base, body, role = "jy") {

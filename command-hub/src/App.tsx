@@ -35,6 +35,7 @@ import {
   F3_IDENTITY,
   F4_WRITE_PROXY,
   FUSION_PHASES,
+  allAttention,
   attentionForRole,
   resolveDeepLink,
   SORS,
@@ -43,6 +44,7 @@ import {
   type SorEndpoint,
 } from "./federation";
 import { probeSorHealth, type LiveHealth } from "./health";
+import { pullLiveSorTasks } from "./live/sorTasks";
 
 type View = "gate" | "hub" | "prospek" | "hdj" | "internal";
 type Role = "jy" | "staff";
@@ -280,19 +282,32 @@ function SorHealthStrip({ live }: { live: LiveHealth[] | null }) {
 
 function AttentionBoard({
   session,
+  liveItems,
+  liveDetail,
   onWrote,
+  onRefreshLive,
 }: {
   session: HubSession;
+  liveItems: AttentionItem[];
+  liveDetail: string | null;
   onWrote: (r: WriteResult) => void;
+  onRefreshLive: () => void;
 }) {
   const role: Role = session.role === "staff" ? "staff" : "jy";
-  const items = useMemo(() => attentionForRole(role), [role]);
+  const items = useMemo(
+    () => attentionForRole(role, allAttention(liveItems)),
+    [role, liveItems],
+  );
   return (
     <section className="attention-board">
       <div className="attention-head">
         <h2>Group Attention</h2>
         <p>聚合待办 · 写代理回 owner SoR · 不另造第三套任务库</p>
+        <button className="attn-act" type="button" onClick={onRefreshLive}>
+          刷新 live SoR
+        </button>
       </div>
+      {liveDetail ? <p className="probe-hint">{liveDetail}</p> : null}
       <div className="attention-list">
         {items.map((item) => (
           <AttentionRow key={item.id} item={item} session={session} onWrote={onWrote} />
@@ -412,18 +427,24 @@ function Hub({
   leak,
   lastWrite,
   liveHealth,
+  liveItems,
+  liveDetail,
   ssoDetail,
   onWrote,
   onProbe,
+  onRefreshLive,
 }: {
   onOpen: (v: Exclude<View, "gate" | "hub">) => void;
   session: HubSession;
   leak: LeakHarnessResult;
   lastWrite: WriteResult | null;
   liveHealth: LiveHealth[] | null;
+  liveItems: AttentionItem[];
+  liveDetail: string | null;
   ssoDetail: string | null;
   onWrote: (r: WriteResult) => void;
   onProbe: () => void;
+  onRefreshLive: () => void;
 }) {
   return (
     <div className="hub">
@@ -521,7 +542,13 @@ function Hub({
         </button>
       </div>
 
-      <AttentionBoard session={session} onWrote={onWrote} />
+      <AttentionBoard
+        session={session}
+        liveItems={liveItems}
+        liveDetail={liveDetail}
+        onWrote={onWrote}
+        onRefreshLive={onRefreshLive}
+      />
 
       <div className="pulse-strip">
         {HUB_PULSE.map((p) => (
@@ -1081,15 +1108,24 @@ export default function App() {
   );
   const [liveHealth, setLiveHealth] = useState<LiveHealth[] | null>(null);
   const [ssoDetail, setSsoDetail] = useState<string | null>(null);
+  const [liveItems, setLiveItems] = useState<AttentionItem[]>([]);
+  const [liveDetail, setLiveDetail] = useState<string | null>(null);
+
+  function refreshLiveFederation(s?: HubSession | null) {
+    void probeSorHealth().then(setLiveHealth);
+    void pullLiveSorTasks().then((r) => {
+      setLiveItems(r.items);
+      setLiveDetail(r.detail);
+      setLeak(runLeakHarness(allAttention(r.items)));
+    });
+    if (s) void ensureHdjSso(s).then((r) => setSsoDetail(r.detail));
+  }
 
   useEffect(() => {
     seedMockIfEmpty();
     setLeak(runLeakHarness());
-    void probeSorHealth().then(setLiveHealth);
     const s = loadSession();
-    if (s) {
-      void ensureHdjSso(s).then((r) => setSsoDetail(r.detail));
-    }
+    refreshLiveFederation(s);
   }, []);
 
   const atmosphere =
@@ -1121,7 +1157,10 @@ export default function App() {
           }}
           onCompany={(c) => {
             const next = updateSession({ companyContext: c });
-            if (next) setSession(next);
+            if (next) {
+              setSession(next);
+              if (c === "hdj") void ensureHdjSso(next).then((r) => setSsoDetail(r.detail));
+            }
           }}
         />
       ) : null}
@@ -1134,8 +1173,7 @@ export default function App() {
             setSession(s);
             setLeak(runLeakHarness());
             setView("hub");
-            void ensureHdjSso(s).then((r) => setSsoDetail(r.detail));
-            void probeSorHealth().then(setLiveHealth);
+            refreshLiveFederation(s);
           }}
         />
       )}
@@ -1146,12 +1184,15 @@ export default function App() {
           leak={leak}
           lastWrite={lastWrite}
           liveHealth={liveHealth}
+          liveItems={liveItems}
+          liveDetail={liveDetail}
           ssoDetail={ssoDetail}
-          onWrote={handleWrote}
-          onProbe={() => {
-            void probeSorHealth().then(setLiveHealth);
-            void ensureHdjSso(session).then((r) => setSsoDetail(r.detail));
+          onWrote={(r) => {
+            handleWrote(r);
+            refreshLiveFederation(session);
           }}
+          onProbe={() => refreshLiveFederation(session)}
+          onRefreshLive={() => refreshLiveFederation(session)}
         />
       )}
       {view === "prospek" && <ProspekPortal />}

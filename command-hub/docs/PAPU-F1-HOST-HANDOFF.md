@@ -30,17 +30,28 @@ Standing Rules: do **not** reopen customer-facing HDJ OS testing without JY noti
 ## What Hub already expects
 
 ```bash
-# command-hub/.env.local
+# command-hub/.env.local — production Papu named HTTPS
 VITE_PROSPEK_OS_HOST=https://<prospek-os-named-host>
 VITE_HDJ_OS_HOST=https://<hdj-os-named-host>
 ```
 
-Dev bridge (not production):
+Engineering / same-origin Hub proxy (keeps SoR DBs separate; HDJ cookies work):
 
 ```bash
-npm run sor:prospek   # :18080
-npm run sor:hdj       # :18081
-npm run test:gates
+# .env.local
+VITE_PROSPEK_OS_HOST=/sor/prospek
+VITE_HDJ_OS_HOST=/sor/hdj
+VITE_PROSPEK_UI_HOST=/ui/prospek
+VITE_HDJ_UI_HOST=/ui/hdj
+
+# APIs (separate Postgres)
+./scripts/boot-real-os.sh   # then start :18080 ECC + :18181 HDJ APIs
+# optional UI decks
+PORT=18180 pnpm --filter @workspace/command-center run dev   # ECC tree
+PORT=18181 pnpm --filter @workspace/hdj-air run dev          # HDJ tree
+
+cd command-hub && npm run dev   # :5175 proxies /sor/* and /ui/*
+npm run test:gates              # hits :18080/:18081 directly
 ```
 
 ## Standing Rules

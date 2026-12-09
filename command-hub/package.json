@@ -11,7 +11,9 @@
     "sor:prospek": "node sor-mocks/server.mjs --sor=prospek --port=18080",
     "sor:hdj": "node sor-mocks/server.mjs --sor=hdj --port=18081",
     "sor:probe": "node sor-mocks/probe.mjs",
-    "test:gates": "node sor-mocks/gate-test.mjs"
+    "test:gates": "node sor-mocks/gate-test.mjs",
+    "boot:os": "bash scripts/boot-real-os.sh",
+    "boot:ui": "bash scripts/boot-ui-decks.sh"
   },
 
   "dependencies": {

@@ -11,7 +11,7 @@
  *   JY may override later; until then HR ownership uses hrOwnerForPerson().
  */
 
-import { configuredOsHosts } from "./env";
+import { configuredOsHosts, configuredUiHosts } from "./env";
 import { LIVE_ASSIGNMENT_ATTENTION } from "./live/ceoOsSnapshot";
 
 export type SorId = "prospek" | "hdj" | "internal";
@@ -97,17 +97,18 @@ export const F1_PROBE = {
       note: "No named Prospek OS host published",
     },
     {
-      target: "http://127.0.0.1:18080 + :18081 sor-mocks",
-      outcome: "F1 bridge",
-      note: "Separate mock SoR HTTP processes for live write path until Papu hosts exist",
+      target: "http://127.0.0.1:18080 + :18081 real OS APIs",
+      outcome: "engineering F1 LIVE",
+      note: "Enterprise-Command-Center (Prospek stand-in) + HDJ-DRONE-OS · separate Postgres; Hub proxies /sor/*",
     },
   ],
   acceptance:
-    "Production F1 NOT MET (Papu named HTTPS still missing). Dev F1 bridge = sor-mocks on :18080/:18081.",
+    "Production F1 NOT MET (Papu named HTTPS still missing). Engineering F1 = ECC :18080 + HDJ-DRONE-OS :18081 via Hub /sor/* proxy.",
 };
 
 function buildSors(): SorEndpoint[] {
   const hosts = configuredOsHosts();
+  const ui = configuredUiHosts();
   return [
     {
       id: "prospek",
@@ -116,15 +117,27 @@ function buildSors(): SorEndpoint[] {
       role: "Commercial + HR/books SoR",
       marketingHost: "https://prospekcerah.com",
       osHost: hosts.prospek,
-      localDevHint: "http://127.0.0.1:8000/site (handbook · unverified on this host)",
+      localDevHint: "ECC stand-in until Laravel Prospek Business AI is published · handbook :8000",
       deepLinks: [
-        { label: "公司站", path: "/site", note: hosts.prospek ? "live" : "LOCAL handbook" },
-        { label: "Admin", path: "/admin", note: hosts.prospek ? "live" : "LOCAL handbook" },
-        { label: "AI Portal", path: "/portal/ai", note: hosts.prospek ? "live" : "LOCAL handbook" },
+        {
+          label: "Tasks API",
+          path: hosts.prospek ? `${hosts.prospek}/api/tasks` : "/api/tasks",
+          note: hosts.prospek ? "LIVE ECC SoR" : "host unset",
+        },
+        {
+          label: "Command Center UI",
+          path: ui.prospek ?? "/ui/prospek/",
+          note: ui.prospek ? "LIVE deck" : "boot command-center :18180",
+        },
+        {
+          label: "Health",
+          path: hosts.prospek ? `${hosts.prospek}/api/healthz` : "/api/healthz",
+          note: "F1 probe",
+        },
       ],
       health: hosts.prospek ? "live" : "unverified",
       healthDetail: hosts.prospek
-        ? `Named host from VITE_PROSPEK_OS_HOST · ${hosts.prospek}`
+        ? `SoR host ${hosts.prospek} · ECC commercial stand-in (Laravel Prospek still absent)`
         : "本地入口曾见；正式 named host 与数据源仍待 Papu 核（设 VITE_PROSPEK_OS_HOST 可接 live）",
       probedAtMyt: F1_PROBE.probedAtMyt,
     },
@@ -137,14 +150,30 @@ function buildSors(): SorEndpoint[] {
       osHost: hosts.hdj,
       localDevHint: null,
       deepLinks: [
-        { label: "总控", path: "/command", note: hosts.hdj ? "live" : "await named host" },
-        { label: "线索", path: "/leads", note: hosts.hdj ? "live" : "await named host" },
-        { label: "报价", path: "/quote", note: "JY-only path" },
-        { label: "军用闸门", path: "/defence", note: "JY grant only · omit for Staff" },
+        {
+          label: "Tasks API",
+          path: hosts.hdj ? `${hosts.hdj}/api/tasks` : "/api/tasks",
+          note: hosts.hdj ? "LIVE HDJ-DRONE-OS" : "host unset",
+        },
+        {
+          label: "HDJ Air UI",
+          path: ui.hdj ?? "/ui/hdj/",
+          note: ui.hdj ? "LIVE deck" : "boot hdj-air :18181",
+        },
+        {
+          label: "Auth me",
+          path: hosts.hdj ? `${hosts.hdj}/api/auth/me` : "/api/auth/me",
+          note: "F3 SSO",
+        },
+        {
+          label: "Defence (JY)",
+          path: hosts.hdj ? `${hosts.hdj}/api/dashboard` : "/api/dashboard",
+          note: "JY grant · omit Staff amounts",
+        },
       ],
       health: hosts.hdj ? "live" : "down",
       healthDetail: hosts.hdj
-        ? `Named host from VITE_HDJ_OS_HOST · ${hosts.hdj}`
+        ? `SoR host ${hosts.hdj} · Standing Rules: customer retest still needs JY notify`
         : "11/30 HTTPS 失败；无 OS DNS；营销站 ≠ OS；Standing Rules：测试暂停至 JY 通知；mock 写代理可用",
       probedAtMyt: F1_PROBE.probedAtMyt,
     },
@@ -306,7 +335,7 @@ export const FUSION_PHASES = [
     title: "止血 · named host",
     status: "partial" as const,
     items: [
-      "工程 F1：Drive HDJ-DRONE-OS :18081 + Enterprise-CC :18080 /api/healthz LIVE",
+      "工程 F1：HDJ-DRONE-OS :18081 + ECC :18080 LIVE；Hub same-origin /sor/* proxy",
       "生产 public named HTTPS 仍缺（Papu / Mac mini）",
       "Standing Rules：对外 HDJ 客户测仍等 JY 通知",
     ],
@@ -317,8 +346,8 @@ export const FUSION_PHASES = [
     status: "done" as const,
     items: [
       "三门户 + SoR 健康条",
-      "Attention 聚合（带 owner_system_id）",
-      "深链占位（host 未定时显示 stale，不另造看板）",
+      "Attention 聚合 live SoR tasks + CEO OS sheets（带 ownerRecordId）",
+      "深链 → Tasks API / OS UI decks（host 未定时显示 stale）",
     ],
   },
   {
@@ -326,8 +355,8 @@ export const FUSION_PHASES = [
     title: "身份统一",
     status: "partial" as const,
     items: [
-      "Hub session + company_context",
-      "HDJ-DRONE-OS /api/auth/login SSO on enter (ensureHdjSso)",
+      "Hub session + company_context 切换",
+      "HDJ-DRONE-OS SSO via Hub proxy cookie rewrite",
       "Staff leak harness GREEN；Laravel Prospek Auth 仍缺（ECC 无登录）",
     ],
   },
@@ -338,7 +367,7 @@ export const FUSION_PHASES = [
     items: [
       "writeProxy → ECC / HDJ-DRONE-OS /api/tasks",
       "拒绝 classified 写入 Prospek/ECC",
-      "Attention 写回返回 owner task id",
+      "Attention 写回返回 owner task id；live pull 刷新",
     ],
   },
   {
@@ -349,9 +378,18 @@ export const FUSION_PHASES = [
   },
 ];
 
-/** Seed fixtures + verified sheet rows (CEO OS / Task Assignment). */
-export function allAttention(): AttentionItem[] {
-  return [...LIVE_ASSIGNMENT_ATTENTION, ...ATTENTION_SEED];
+/**
+ * Seed fixtures + verified sheet rows + optional live SoR tasks.
+ * Drops stale "host missing" system rows when the matching SoR host is configured.
+ */
+export function allAttention(liveFromSor: AttentionItem[] = []): AttentionItem[] {
+  const hosts = configuredOsHosts();
+  const seed = ATTENTION_SEED.filter((item) => {
+    if (item.ownerRecordId === "fixture:shell:f1:hdj-host" && hosts.hdj) return false;
+    if (item.ownerRecordId === "fixture:shell:f1:prospek-host" && hosts.prospek) return false;
+    return true;
+  });
+  return [...liveFromSor, ...LIVE_ASSIGNMENT_ATTENTION, ...seed];
 }
 
 export function attentionForRole(
@@ -369,7 +407,13 @@ export function sorById(id: SorId): SorEndpoint {
 }
 
 export function resolveDeepLink(sor: SorEndpoint, path: string): string | null {
-  if (path.startsWith("http")) return path;
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  // Hub-relative federation/UI proxy paths (e.g. /sor/prospek/api/tasks, /ui/hdj/)
+  if (path.startsWith("/sor/") || path.startsWith("/ui/")) return path;
+  // Absolute-looking API URLs already composed with osHost
+  if (path.includes("://")) return path;
   if (!sor.osHost) return null;
+  // If path already embeds the host base, use as-is
+  if (path.startsWith(sor.osHost)) return path;
   return `${sor.osHost.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
 }
