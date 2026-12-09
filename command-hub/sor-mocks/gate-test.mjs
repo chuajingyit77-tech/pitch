@@ -76,6 +76,53 @@ if (kindP === "real" && kindH === "real") {
   const jh = listH.ok ? await listH.json() : null;
   assert(Array.isArray(jp) && jp.length > 0, `F2 live Attention pull Prospek tasks (${jp?.length ?? 0})`);
   assert(Array.isArray(jh) && jh.length > 0, `F2 live Attention pull HDJ tasks (${jh?.length ?? 0})`);
+
+  // F3/F4: defence task on HDJ; titles with [DEFENCE must be jy_only in Hub mapping rules
+  const def = await fetch(`${HDJ}/api/tasks`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+    },
+    body: JSON.stringify({
+      title: "[DEFENCE JY] gate defence unlock",
+      priority: "high",
+      description: "action=defence_unlock; classified=true",
+    }),
+  });
+  assert(def.ok, "F4 HDJ defence task create");
+  const defBody = await def.json();
+  assert(
+    /\[DEFENCE/i.test(defBody.title || ""),
+    "F3 defence title retained on HDJ SoR",
+  );
+  // Prospek must not contain that title string
+  const jp2 = await (await fetch(`${PROSPEK}/api/tasks`)).json();
+  const leaked = Array.isArray(jp2)
+    ? jp2.some((t) => /\[DEFENCE/i.test(t.title || "") || /classified=true/i.test(t.description || ""))
+    : true;
+  assert(!leaked, "F3/F4 Prospek SoR has zero defence/classified titles");
+
+  // ECC identity stamp
+  const stamped = await fetch(`${PROSPEK}/api/tasks`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Hub-Account": "acct:jy",
+      "X-Hub-Role": "jy",
+      "X-Hub-Company": "prospek",
+    },
+    body: JSON.stringify({
+      title: "[HUB] identity stamp gate",
+      status: "todo",
+      priority: "medium",
+      assignee: "JY",
+      description: "company_context=prospek; role=jy",
+    }),
+  });
+  assert(stamped.ok, "F3 ECC identity-stamped task create");
+  const st = await stamped.json();
+  assert(st.assignee === "JY", `F3 ECC assignee stamped (${st.assignee})`);
 } else {
   // mock bridge gates
   async function post(base, body, role = "jy") {

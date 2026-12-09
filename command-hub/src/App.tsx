@@ -17,6 +17,7 @@ import { CEO_OS_SYNC, LIVE_STAFF } from "./live/ceoOsSnapshot";
 import {
   createSession,
   ensureHdjSso,
+  ensureProspekIdentity,
   hrOwnerForPerson,
   listWriteLog,
   loadSession,
@@ -430,6 +431,7 @@ function Hub({
   liveItems,
   liveDetail,
   ssoDetail,
+  prospekIdentity,
   onWrote,
   onProbe,
   onRefreshLive,
@@ -442,6 +444,7 @@ function Hub({
   liveItems: AttentionItem[];
   liveDetail: string | null;
   ssoDetail: string | null;
+  prospekIdentity: string | null;
   onWrote: (r: WriteResult) => void;
   onProbe: () => void;
   onRefreshLive: () => void;
@@ -477,6 +480,12 @@ function Hub({
       {ssoDetail ? (
         <div className="leak-banner pass" role="status">
           <strong>F3 HDJ SSO</strong> {ssoDetail}
+        </div>
+      ) : null}
+
+      {prospekIdentity ? (
+        <div className="leak-banner pass" role="status">
+          <strong>F3 Prospek identity</strong> {prospekIdentity}
         </div>
       ) : null}
 
@@ -1108,6 +1117,7 @@ export default function App() {
   );
   const [liveHealth, setLiveHealth] = useState<LiveHealth[] | null>(null);
   const [ssoDetail, setSsoDetail] = useState<string | null>(null);
+  const [prospekIdentity, setProspekIdentity] = useState<string | null>(null);
   const [liveItems, setLiveItems] = useState<AttentionItem[]>([]);
   const [liveDetail, setLiveDetail] = useState<string | null>(null);
 
@@ -1118,7 +1128,10 @@ export default function App() {
       setLiveDetail(r.detail);
       setLeak(runLeakHarness(allAttention(r.items)));
     });
-    if (s) void ensureHdjSso(s).then((r) => setSsoDetail(r.detail));
+    if (s) {
+      void ensureHdjSso(s).then((r) => setSsoDetail(r.detail));
+      void ensureProspekIdentity(s).then((r) => setProspekIdentity(r.detail));
+    }
   }
 
   useEffect(() => {
@@ -1187,6 +1200,7 @@ export default function App() {
           liveItems={liveItems}
           liveDetail={liveDetail}
           ssoDetail={ssoDetail}
+          prospekIdentity={prospekIdentity}
           onWrote={(r) => {
             handleWrote(r);
             refreshLiveFederation(session);

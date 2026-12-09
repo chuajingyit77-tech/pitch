@@ -357,7 +357,8 @@ export const FUSION_PHASES = [
     items: [
       "Hub session + company_context 切换",
       "HDJ-DRONE-OS SSO via Hub proxy cookie rewrite",
-      "Staff leak harness GREEN；Laravel Prospek Auth 仍缺（ECC 无登录）",
+      "ECC identity stamp (assignee + X-Hub-*); Laravel /api/user ready when host+/token set",
+      "Live pull: defence/[QUOTE] → jy_only; classified never under Prospek Attention",
     ],
   },
   {

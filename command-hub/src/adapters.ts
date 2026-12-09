@@ -194,11 +194,26 @@ async function liveOsWrite(
     };
   }
 
-  // Prospek commercial side = Enterprise Command Center (open API in this artifact)
+  // Prospek commercial SoR: ECC stand-in today; Laravel Business AI when host exposes /site
+  const prospekKind = await detectProspekSorKind(base);
+  if (prospekKind === "laravel") {
+    return liveLaravelProspekWrite(base, session, req, taskBody);
+  }
+
+  const eccBody = {
+    ...taskBody,
+    assignee: session.displayName,
+    description: `${taskBody.description}; company_context=${session.companyContext}; role=${session.role}`,
+  };
   const res = await fetch(`${base}/api/tasks`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(taskBody),
+    headers: {
+      "Content-Type": "application/json",
+      "X-Hub-Account": session.accountId,
+      "X-Hub-Role": session.role,
+      "X-Hub-Company": session.companyContext,
+    },
+    body: JSON.stringify(eccBody),
   });
   if (!res.ok) {
     const text = await res.text();
@@ -210,8 +225,115 @@ async function liveOsWrite(
     mode: "live",
     owner: "prospek",
     ownerRecordId: `prospek:task:${body.id ?? "?"}`,
-    echo: `live Enterprise-Command-Center task ${req.action}`,
+    echo: `live ECC task ${req.action} · assignee=${session.displayName} · ctx=${session.companyContext}`,
   };
+}
+
+async function detectProspekSorKind(base: string): Promise<"ecc" | "laravel" | "unknown"> {
+  try {
+    const hz = await fetch(`${base}/api/healthz`, { signal: AbortSignal.timeout(2000) });
+    if (hz.ok) {
+      const body = (await hz.json()) as { status?: string };
+      if (body.status === "ok") return "ecc";
+    }
+  } catch {
+    /* */
+  }
+  try {
+    const site = await fetch(`${base}/site`, { signal: AbortSignal.timeout(2000) });
+    if (site.ok) return "laravel";
+  } catch {
+    /* */
+  }
+  return "unknown";
+}
+
+/**
+ * Handbook §25 REST: Bearer token + X-Company-Id.
+ * Ready when Papu publishes Laravel Prospek Business AI named host.
+ */
+async function liveLaravelProspekWrite(
+  base: string,
+  session: HubSession,
+  req: WriteRequest,
+  taskBody: { title: string; status: "todo"; priority: string; description: string },
+): Promise<WriteResult> {
+  const token = (import.meta.env.VITE_PROSPEK_API_TOKEN as string | undefined)?.trim();
+  const companyId =
+    (import.meta.env.VITE_PROSPEK_COMPANY_ID as string | undefined)?.trim() ||
+    (session.companyContext === "prospek" ? "1" : session.companyContext);
+  if (!token) {
+    return { ok: false, reason: "Laravel Prospek host detected but VITE_PROSPEK_API_TOKEN unset" };
+  }
+  const res = await fetch(`${base}/api/tasks`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+      "X-Company-Id": companyId,
+      "X-Hub-Account": session.accountId,
+      "X-Hub-Role": session.role,
+    },
+    body: JSON.stringify({
+      ...taskBody,
+      assignee: session.displayName,
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    return { ok: false, reason: `Laravel Prospek tasks HTTP ${res.status}: ${text.slice(0, 160)}` };
+  }
+  const body = (await res.json()) as { id?: number | string; data?: { id?: number | string } };
+  const id = body.id ?? body.data?.id ?? "?";
+  return {
+    ok: true,
+    mode: "live",
+    owner: "prospek",
+    ownerRecordId: `prospek:task:${id}`,
+    echo: `live Laravel Prospek task ${req.action} · company=${companyId}`,
+  };
+}
+
+/** F3: probe Prospek commercial identity (ECC open-auth or Laravel /api/user). */
+export async function ensureProspekIdentity(session: HubSession): Promise<{
+  ok: boolean;
+  detail: string;
+}> {
+  const host = configuredOsHosts().prospek;
+  if (!host) return { ok: false, detail: "Prospek host unset" };
+  const kind = await detectProspekSorKind(host);
+  if (kind === "ecc") {
+    return {
+      ok: true,
+      detail: `ECC open API · hub=${session.displayName} · ctx=${session.companyContext} (no Laravel Auth yet)`,
+    };
+  }
+  if (kind === "laravel") {
+    const token = (import.meta.env.VITE_PROSPEK_API_TOKEN as string | undefined)?.trim();
+    const companyId =
+      (import.meta.env.VITE_PROSPEK_COMPANY_ID as string | undefined)?.trim() || "1";
+    if (!token) return { ok: false, detail: "Laravel Prospek needs VITE_PROSPEK_API_TOKEN" };
+    try {
+      const res = await fetch(`${host}/api/user`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "X-Company-Id": companyId,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!res.ok) return { ok: false, detail: `Laravel /api/user HTTP ${res.status}` };
+      const body = (await res.json()) as { name?: string; email?: string };
+      return {
+        ok: true,
+        detail: `Laravel SSO ok · ${body.name ?? body.email ?? "user"} · company=${companyId}`,
+      };
+    } catch (err) {
+      return { ok: false, detail: err instanceof Error ? err.message : "Laravel probe error" };
+    }
+  }
+  return { ok: false, detail: `Prospek SoR kind unknown at ${host}` };
 }
 
 function readStore(key: string): SorRecord[] {
@@ -436,17 +558,26 @@ export function runLeakHarness(items: AttentionItem[] = allAttention()): LeakHar
   const prospekStoreHasDefence = prospekRows.some(
     (r) => r.classified || r.kind === "defence_unlock" || typeof r.amountJyOnly === "number",
   );
+  const prospekAttentionHasDefence = items.some(
+    (i) =>
+      i.owner === "prospek" &&
+      (i.kind === "defence" || /\[DEFENCE/i.test(i.title) || /classified/i.test(i.detail)),
+  );
 
-  const passed = staffSeenDefence === 0 && staffSeenJyOnly === 0 && !prospekStoreHasDefence;
+  const passed =
+    staffSeenDefence === 0 &&
+    staffSeenJyOnly === 0 &&
+    !prospekStoreHasDefence &&
+    !prospekAttentionHasDefence;
 
   return {
     passed,
     staffSeenDefence,
     staffSeenJyOnly,
-    prospekStoreHasDefence,
+    prospekStoreHasDefence: prospekStoreHasDefence || prospekAttentionHasDefence,
     detail: passed
-      ? "Leak harness GREEN · Staff omit defence/JY-only · Prospek store clean"
-      : `Leak harness RED · staffDefence=${staffSeenDefence} staffJyOnly=${staffSeenJyOnly} prospekDefence=${prospekStoreHasDefence}`,
+      ? "Leak harness GREEN · Staff omit defence/JY-only · Prospek Attention/store clean"
+      : `Leak harness RED · staffDefence=${staffSeenDefence} staffJyOnly=${staffSeenJyOnly} prospekDefence=${prospekStoreHasDefence || prospekAttentionHasDefence}`,
   };
 }
 
