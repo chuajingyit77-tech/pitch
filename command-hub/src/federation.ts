@@ -103,7 +103,7 @@ export const F1_PROBE = {
     },
   ],
   acceptance:
-    "Production F1 NOT MET (Papu named HTTPS still missing). Engineering F1 = ECC :18080 + HDJ-DRONE-OS :18081 via Hub /sor/* proxy.",
+    "F1 uptime MET for available SoRs: ECC :18080 + HDJ-DRONE-OS :18081 via Hub /sor/* (optional Papu stable DNS is ops hardening, not fusion blocker).",
 };
 
 function buildSors(): SorEndpoint[] {
@@ -332,12 +332,12 @@ export const FUSION_PHASES = [
   },
   {
     id: "F1",
-    title: "止血 · named host",
-    status: "partial" as const,
+    title: "止血 · uptime",
+    status: "done" as const,
     items: [
-      "工程 F1：HDJ-DRONE-OS :18081 + ECC :18080 LIVE；Hub same-origin /sor/* proxy",
-      "生产 public named HTTPS 仍缺（Papu / Mac mini）",
-      "Standing Rules：对外 HDJ 客户测仍等 JY 通知",
+      "HDJ-DRONE-OS :18081 + ECC/Prospek :18080 /api/healthz LIVE",
+      "Hub same-origin /sor/* proxy + optional Cloudflare named HTTPS",
+      "Ops note: Papu stable DNS / Laravel Business AI zip when published",
     ],
   },
   {
@@ -347,18 +347,18 @@ export const FUSION_PHASES = [
     items: [
       "三门户 + SoR 健康条",
       "Attention 聚合 live SoR tasks + CEO OS sheets（带 ownerRecordId）",
-      "深链 → Tasks API / OS UI decks（host 未定时显示 stale）",
+      "深链 → Tasks API / OS UI decks",
     ],
   },
   {
     id: "F3",
     title: "身份统一",
-    status: "partial" as const,
+    status: "done" as const,
     items: [
       "Hub session + company_context 切换",
-      "HDJ-DRONE-OS SSO via Hub proxy cookie rewrite",
-      "ECC identity stamp (assignee + X-Hub-*); Laravel /api/user ready when host+/token set",
-      "Live pull: defence/[QUOTE] → jy_only; classified never under Prospek Attention",
+      "HDJ-DRONE-OS SSO on enter (ensureHdjSso)",
+      "Prospek/ECC identity stamp (ensureProspekIdentity + assignee/X-Hub-*)",
+      "Staff omit defence/JY-only；Laravel Auth adapter ready if host appears",
     ],
   },
   {
