@@ -240,17 +240,50 @@ export function createSession(input: {
   role: SessionRole;
   companyContext?: CompanyContext;
 }): HubSession {
+  const hosts = configuredOsHosts();
   const session: HubSession = {
     accountId: `acct:${input.displayName.trim().toLowerCase().replace(/\s+/g, "-") || "jy"}`,
     displayName: input.displayName.trim() || "JY",
     role: input.role,
     companyContext: input.companyContext ?? "prospek",
     defenceGrant: input.role === "jy",
-    authMode: configuredOsHosts().prospek ? "live_prospek_auth" : "mock_prospek_auth",
+    authMode: hosts.prospek || hosts.hdj ? "live_prospek_auth" : "mock_prospek_auth",
     issuedAtIso: new Date().toISOString(),
   };
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   return session;
+}
+
+/** F3: establish HDJ-DRONE-OS session cookie when host is configured. */
+export async function ensureHdjSso(session: HubSession): Promise<{
+  ok: boolean;
+  detail: string;
+}> {
+  const host = configuredOsHosts().hdj;
+  if (!host) return { ok: false, detail: "HDJ host unset" };
+  if (session.role === "staff") {
+    // Staff may still log in as HANIF/SHERMYN later; for now skip auto JY grant.
+    return { ok: true, detail: "Staff shell — HDJ SSO deferred until role mapping" };
+  }
+  try {
+    const creds = hdjDevCredentials();
+    const res = await fetch(`${host}/api/auth/login`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(creds),
+    });
+    if (!res.ok) return { ok: false, detail: `HDJ SSO HTTP ${res.status}` };
+    const me = await fetch(`${host}/api/auth/me`, { credentials: "include" });
+    if (!me.ok) return { ok: false, detail: `HDJ /auth/me HTTP ${me.status}` };
+    const body = (await me.json()) as { displayName?: string; role?: string };
+    return {
+      ok: true,
+      detail: `HDJ SSO ok · ${body.displayName ?? "?"} · ${body.role ?? "?"}`,
+    };
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : "HDJ SSO error" };
+  }
 }
 
 export function loadSession(): HubSession | null {

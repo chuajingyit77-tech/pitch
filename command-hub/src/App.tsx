@@ -16,6 +16,7 @@ import {
 import { CEO_OS_SYNC, LIVE_STAFF } from "./live/ceoOsSnapshot";
 import {
   createSession,
+  ensureHdjSso,
   hrOwnerForPerson,
   listWriteLog,
   loadSession,
@@ -411,6 +412,7 @@ function Hub({
   leak,
   lastWrite,
   liveHealth,
+  ssoDetail,
   onWrote,
   onProbe,
 }: {
@@ -419,6 +421,7 @@ function Hub({
   leak: LeakHarnessResult;
   lastWrite: WriteResult | null;
   liveHealth: LiveHealth[] | null;
+  ssoDetail: string | null;
   onWrote: (r: WriteResult) => void;
   onProbe: () => void;
 }) {
@@ -447,6 +450,12 @@ function Hub({
           {lastWrite.ok
             ? `${lastWrite.mode}/${lastWrite.owner} → ${lastWrite.ownerRecordId} · ${lastWrite.echo}`
             : lastWrite.reason}
+        </div>
+      ) : null}
+
+      {ssoDetail ? (
+        <div className="leak-banner pass" role="status">
+          <strong>F3 HDJ SSO</strong> {ssoDetail}
         </div>
       ) : null}
 
@@ -1071,11 +1080,16 @@ export default function App() {
     () => listWriteLog()[0] ?? null,
   );
   const [liveHealth, setLiveHealth] = useState<LiveHealth[] | null>(null);
+  const [ssoDetail, setSsoDetail] = useState<string | null>(null);
 
   useEffect(() => {
     seedMockIfEmpty();
     setLeak(runLeakHarness());
     void probeSorHealth().then(setLiveHealth);
+    const s = loadSession();
+    if (s) {
+      void ensureHdjSso(s).then((r) => setSsoDetail(r.detail));
+    }
   }, []);
 
   const atmosphere =
@@ -1120,6 +1134,8 @@ export default function App() {
             setSession(s);
             setLeak(runLeakHarness());
             setView("hub");
+            void ensureHdjSso(s).then((r) => setSsoDetail(r.detail));
+            void probeSorHealth().then(setLiveHealth);
           }}
         />
       )}
@@ -1130,9 +1146,11 @@ export default function App() {
           leak={leak}
           lastWrite={lastWrite}
           liveHealth={liveHealth}
+          ssoDetail={ssoDetail}
           onWrote={handleWrote}
           onProbe={() => {
             void probeSorHealth().then(setLiveHealth);
+            void ensureHdjSso(session).then((r) => setSsoDetail(r.detail));
           }}
         />
       )}

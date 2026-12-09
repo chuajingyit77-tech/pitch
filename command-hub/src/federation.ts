@@ -324,21 +324,21 @@ export const FUSION_PHASES = [
   {
     id: "F3",
     title: "身份统一",
-    status: "in_progress" as const,
+    status: "partial" as const,
     items: [
-      "mock Prospek Auth session + company_context",
-      "defenceGrant 第二闸门",
-      "Staff leak harness（adapters.runLeakHarness）",
+      "Hub session + company_context",
+      "HDJ-DRONE-OS /api/auth/login SSO on enter (ensureHdjSso)",
+      "Staff leak harness GREEN；Laravel Prospek Auth 仍缺（ECC 无登录）",
     ],
   },
   {
     id: "F4",
     title: "写代理",
-    status: "in_progress" as const,
+    status: "done" as const,
     items: [
-      "writeProxy → mock SoR stores（分库）或 live POST",
-      "拒绝 classified 写入 Prospek",
-      "Attention 动作回写 ownerRecordId",
+      "writeProxy → ECC / HDJ-DRONE-OS /api/tasks",
+      "拒绝 classified 写入 Prospek/ECC",
+      "Attention 写回返回 owner task id",
     ],
   },
   {
