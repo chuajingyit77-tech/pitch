@@ -16,6 +16,20 @@ import {
   PROSPEK_TEAM,
 } from "./data";
 import {
+  createSession,
+  hrOwnerForPerson,
+  listWriteLog,
+  loadSession,
+  runLeakHarness,
+  seedMockIfEmpty,
+  updateSession,
+  writeProxy,
+  type CompanyContext,
+  type HubSession,
+  type LeakHarnessResult,
+  type WriteResult,
+} from "./adapters";
+import {
   F0_DECISION,
   F1_PROBE,
   F3_IDENTITY,
@@ -35,7 +49,7 @@ type ProspekTab = "overview" | "dc" | "harvester" | "team";
 type HdjTab = "overview" | "lanes" | "projects" | "defence";
 type InternalTab = "overview" | "people" | "finance" | "system";
 
-const FIXTURE_ID = "federation-shell-2026-12-09";
+const FIXTURE_ID = "federation-f3f4-2026-12-09";
 
 function healthLabel(h: Health): string {
   switch (h) {
@@ -94,16 +108,16 @@ function DemoBanner() {
 
 function TopBar({
   view,
-  user,
-  role,
+  session,
   onNav,
   onRole,
+  onCompany,
 }: {
   view: View;
-  user: string;
-  role: Role;
+  session: HubSession;
   onNav: (v: View) => void;
   onRole: (r: Role) => void;
+  onCompany: (c: CompanyContext) => void;
 }) {
   if (view === "gate") return null;
   return (
@@ -130,13 +144,25 @@ function TopBar({
         <div>
           <strong>JY Command Hub</strong>
           <span>
-            {user || "Boss JY"} · {role === "jy" ? "JY" : "Staff"} shell
+            {session.displayName} · {session.role.toUpperCase()} · ctx:{session.companyContext} ·{" "}
+            {session.authMode === "mock_prospek_auth" ? "mock auth" : "live auth"}
           </span>
         </div>
       </button>
       <div className="top-actions">
+        {(["prospek", "hdj", "blek"] as const).map((c) => (
+          <button
+            key={c}
+            className={`chip ${session.companyContext === c ? "active" : ""}`}
+            type="button"
+            onClick={() => onCompany(c)}
+            title="F3 company_context"
+          >
+            {c}
+          </button>
+        ))}
         <button
-          className={`chip ${role === "jy" ? "active" : ""}`}
+          className={`chip ${session.role === "jy" ? "active" : ""}`}
           type="button"
           onClick={() => onRole("jy")}
           title="JY sees defence gate + cash DEMO"
@@ -144,7 +170,7 @@ function TopBar({
           JY
         </button>
         <button
-          className={`chip ${role === "staff" ? "active" : ""}`}
+          className={`chip ${session.role === "staff" ? "active" : ""}`}
           type="button"
           onClick={() => onRole("staff")}
           title="Staff omits defence / cash DEMO / JY-only"
@@ -242,24 +268,65 @@ function SorHealthStrip() {
   );
 }
 
-function AttentionBoard({ role }: { role: Role }) {
+function AttentionBoard({
+  session,
+  onWrote,
+}: {
+  session: HubSession;
+  onWrote: (r: WriteResult) => void;
+}) {
+  const role: Role = session.role === "staff" ? "staff" : "jy";
   const items = useMemo(() => attentionForRole(role), [role]);
   return (
     <section className="attention-board">
       <div className="attention-head">
         <h2>Group Attention</h2>
-        <p>聚合待办 · 每条带 owner SoR · 不另造第三套任务库</p>
+        <p>聚合待办 · 写代理回 owner SoR · 不另造第三套任务库</p>
       </div>
       <div className="attention-list">
         {items.map((item) => (
-          <AttentionRow key={item.id} item={item} />
+          <AttentionRow key={item.id} item={item} session={session} onWrote={onWrote} />
         ))}
       </div>
     </section>
   );
 }
 
-function AttentionRow({ item }: { item: AttentionItem }) {
+function AttentionRow({
+  item,
+  session,
+  onWrote,
+}: {
+  item: AttentionItem;
+  session: HubSession;
+  onWrote: (r: WriteResult) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const canAct = item.kind !== "system";
+
+  async function act() {
+    if (!canAct) return;
+    setBusy(true);
+    const action =
+      item.kind === "defence"
+        ? "defence_unlock"
+        : item.kind === "jy_wait"
+          ? "approve_quote"
+          : "follow_up";
+    const result = await writeProxy(session, {
+      action,
+      owner: item.owner,
+      ownerRecordId: item.ownerRecordId,
+      title: item.title,
+      payload:
+        action === "approve_quote" && item.owner === "hdj"
+          ? { classified: true, amountJyOnly: 0 }
+          : undefined,
+    });
+    onWrote(result);
+    setBusy(false);
+  }
+
   return (
     <div className="attention-row" data-tone={item.tone}>
       <div className="attention-main">
@@ -274,6 +341,11 @@ function AttentionRow({ item }: { item: AttentionItem }) {
           <code>{item.ownerRecordId}</code>
         </div>
       </div>
+      {canAct ? (
+        <button className="attn-act" type="button" disabled={busy} onClick={() => void act()}>
+          {busy ? "…" : "写回 SoR"}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -326,10 +398,16 @@ function DeepLinkPanel({ sor }: { sor: SorEndpoint }) {
 
 function Hub({
   onOpen,
-  role,
+  session,
+  leak,
+  lastWrite,
+  onWrote,
 }: {
   onOpen: (v: Exclude<View, "gate" | "hub">) => void;
-  role: Role;
+  session: HubSession;
+  leak: LeakHarnessResult;
+  lastWrite: WriteResult | null;
+  onWrote: (r: WriteResult) => void;
 }) {
   return (
     <div className="hub">
@@ -340,8 +418,24 @@ function Hub({
       </div>
 
       <div className="f0-banner" role="status">
-        <strong>F0</strong> {F0_DECISION.note}
+        <strong>F0 · {F0_DECISION.contractEntity}</strong> {F0_DECISION.note}
       </div>
+
+      <div
+        className={`leak-banner ${leak.passed ? "pass" : "fail"}`}
+        role="status"
+      >
+        <strong>F3 leak harness</strong> {leak.detail}
+      </div>
+
+      {lastWrite ? (
+        <div className={`write-banner ${lastWrite.ok ? "pass" : "fail"}`} role="status">
+          <strong>F4 write</strong>{" "}
+          {lastWrite.ok
+            ? `${lastWrite.mode}/${lastWrite.owner} → ${lastWrite.ownerRecordId} · ${lastWrite.echo}`
+            : lastWrite.reason}
+        </div>
+      ) : null}
 
       <SorHealthStrip />
 
@@ -387,7 +481,7 @@ function Hub({
           <h2>Internal</h2>
           <div className="zh">人事 · 财务 · 集团制度 · {COMPANIES.blek.short}</div>
           <div className="blurb">
-            只读聚合：CEO OS 花名册 + 未来 Prospek HR/Accounting API。合同主体 F0 仍开放。
+            只读聚合：CEO OS 花名册 + HR 按 F0 mixed 分桶 + 未来 Accounting API。
           </div>
           <div className="portal-meta">
             <span className="tag copper">HR</span>
@@ -398,7 +492,7 @@ function Hub({
         </button>
       </div>
 
-      <AttentionBoard role={role} />
+      <AttentionBoard session={session} onWrote={onWrote} />
 
       <div className="pulse-strip">
         {HUB_PULSE.map((p) => (
@@ -814,8 +908,8 @@ function InternalPortal({ role }: { role: Role }) {
         <div>
           <h1>Internal</h1>
           <div className="sub">
-            只读聚合层：人、钱、制度目录。人事主档归属等 F0 合同主体；账源候选 Bukku / 主控表。含{" "}
-            {COMPANIES.blek.short} 编制。
+            只读聚合层：人、钱、制度目录。人事主档按 F0 mixed（Prospek / HDJ / Blek）。账源候选 Bukku /
+            主控表。含 {COMPANIES.blek.short} 编制。
           </div>
           <div className="legal-line">
             Shared address · {COMPANIES.prospek.address}
@@ -888,6 +982,7 @@ function InternalPortal({ role }: { role: Role }) {
                   <th>Name</th>
                   <th>Role</th>
                   <th>Dept</th>
+                  <th>HR owner</th>
                 </tr>
               </thead>
               <tbody>
@@ -896,6 +991,11 @@ function InternalPortal({ role }: { role: Role }) {
                     <td>{s.name}</td>
                     <td>{s.position}</td>
                     <td>{s.dept}</td>
+                    <td>
+                      <span className={`owner-chip owner-${hrOwnerForPerson(s)}`}>
+                        {hrOwnerForPerson(s)}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -911,6 +1011,7 @@ function InternalPortal({ role }: { role: Role }) {
                 <tr>
                   <th>Name</th>
                   <th>Role</th>
+                  <th>HR owner</th>
                 </tr>
               </thead>
               <tbody>
@@ -918,6 +1019,11 @@ function InternalPortal({ role }: { role: Role }) {
                   <tr key={s.name}>
                     <td>{s.name}</td>
                     <td>{s.position}</td>
+                    <td>
+                      <span className={`owner-chip owner-${hrOwnerForPerson(s)}`}>
+                        {hrOwnerForPerson(s)}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -961,34 +1067,73 @@ function InternalPortal({ role }: { role: Role }) {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>("gate");
-  const [user, setUser] = useState("JY");
-  const [role, setRole] = useState<Role>("jy");
+  const existing = loadSession();
+  const [view, setView] = useState<View>(existing ? "hub" : "gate");
+  const [session, setSession] = useState<HubSession | null>(() => existing);
+  const [leak, setLeak] = useState<LeakHarnessResult>(() => runLeakHarness());
+  const [lastWrite, setLastWrite] = useState<WriteResult | null>(
+    () => listWriteLog()[0] ?? null,
+  );
+
+  useEffect(() => {
+    seedMockIfEmpty();
+    setLeak(runLeakHarness());
+  }, []);
 
   const atmosphere =
     view === "prospek" ? "prospek" : view === "hdj" ? "hdj" : view === "internal" ? "internal" : "hub";
+
+  const role: Role = session?.role === "staff" ? "staff" : "jy";
+
+  function handleWrote(r: WriteResult) {
+    setLastWrite(r);
+    setLeak(runLeakHarness());
+  }
 
   return (
     <div className="app-shell">
       <div className="atmosphere" data-portal={atmosphere} />
       <div className="noise" />
-      <TopBar
-        view={view}
-        user={user}
-        role={role}
-        onNav={(v) => setView(v)}
-        onRole={setRole}
-      />
+      {session ? (
+        <TopBar
+          view={view}
+          session={session}
+          onNav={(v) => setView(v)}
+          onRole={(r) => {
+            const next = updateSession({
+              role: r,
+              defenceGrant: r === "jy",
+            });
+            if (next) setSession(next);
+            setLeak(runLeakHarness());
+          }}
+          onCompany={(c) => {
+            const next = updateSession({ companyContext: c });
+            if (next) setSession(next);
+          }}
+        />
+      ) : null}
       {view !== "gate" ? <DemoBanner /> : null}
       {view === "gate" && (
         <Gate
           onEnter={(name) => {
-            setUser(name);
+            const s = createSession({ displayName: name, role: "jy", companyContext: "prospek" });
+            seedMockIfEmpty();
+            setSession(s);
+            setLeak(runLeakHarness());
             setView("hub");
           }}
         />
       )}
-      {view === "hub" && <Hub onOpen={setView} role={role} />}
+      {view === "hub" && session && (
+        <Hub
+          onOpen={setView}
+          session={session}
+          leak={leak}
+          lastWrite={lastWrite}
+          onWrote={handleWrote}
+        />
+      )}
       {view === "prospek" && <ProspekPortal />}
       {view === "hdj" && <HdjPortal role={role} />}
       {view === "internal" && <InternalPortal role={role} />}

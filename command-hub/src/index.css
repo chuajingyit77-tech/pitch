@@ -1153,8 +1153,10 @@ a {
 }
 
 /* ── Federation shell ─────────────────────── */
-.f0-banner {
-  margin-bottom: 16px;
+.f0-banner,
+.leak-banner,
+.write-banner {
+  margin-bottom: 12px;
   padding: 12px 14px;
   border-radius: 14px;
   border: 1px solid rgba(245, 197, 66, 0.28);
@@ -1165,10 +1167,51 @@ a {
   animation: rise 0.5s var(--ease) both;
 }
 
-.f0-banner strong {
+.f0-banner strong,
+.leak-banner strong,
+.write-banner strong {
   font-family: var(--font-mono);
   color: var(--warn);
   margin-right: 8px;
+}
+
+.leak-banner.pass,
+.write-banner.pass {
+  border-color: rgba(61, 214, 140, 0.35);
+  background: rgba(61, 214, 140, 0.08);
+}
+
+.leak-banner.pass strong,
+.write-banner.pass strong {
+  color: var(--ok);
+}
+
+.leak-banner.fail,
+.write-banner.fail {
+  border-color: rgba(255, 107, 107, 0.4);
+  background: rgba(255, 107, 107, 0.08);
+}
+
+.leak-banner.fail strong,
+.write-banner.fail strong {
+  color: var(--danger);
+}
+
+.attn-act {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--stroke-strong);
+  font-size: 12px;
+  color: var(--pc-cyan);
+  background: rgba(0, 229, 201, 0.08);
+  min-height: 44px;
+}
+
+.attn-act:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }
 
 .sor-strip {
