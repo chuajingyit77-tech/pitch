@@ -1,0 +1,341 @@
+/**
+ * Federated SoR contracts for JY Command Hub.
+ *
+ * Architecture (locked):
+ *   Shell = this app. Prospek OS and HDJ OS remain separate sources of truth.
+ *   Never merge Defence / JY-only quote amounts into the commercial DB.
+ *
+ * F0 (2026-12-09 MYT default while JY silent):
+ *   Employee contract entity = DEFERRED. Shell-first fusion proceeds.
+ *   HR master still needs JY: sign Prospek | sign HDJ | mixed-by-person.
+ */
+
+export type SorId = "prospek" | "hdj" | "internal";
+export type Health = "live" | "stale" | "down" | "unverified" | "marketing_only";
+export type AttentionKind = "jy_wait" | "overdue" | "follow_up" | "defence" | "system";
+export type AttentionTone = "warn" | "danger" | "ok" | "info";
+export type Visibility = "all" | "jy_only";
+
+export type SorEndpoint = {
+  id: SorId;
+  label: string;
+  zh: string;
+  role: string;
+  /** Public/marketing host if any — never treat as OS unless verified */
+  marketingHost: string | null;
+  /** Named OS host — null until Papu / ops publish one */
+  osHost: string | null;
+  /** Local-dev handbook reference only */
+  localDevHint: string | null;
+  deepLinks: { label: string; path: string; note: string }[];
+  health: Health;
+  healthDetail: string;
+  probedAtMyt: string;
+};
+
+export type AttentionItem = {
+  id: string;
+  owner: SorId;
+  kind: AttentionKind;
+  title: string;
+  detail: string;
+  tone: AttentionTone;
+  visibility: Visibility;
+  /** When live: id returned by owning OS. Demo seeds use fixture ids. */
+  ownerRecordId: string;
+  verified: boolean;
+};
+
+/** F0 decision record — do not invent a contract entity. */
+export const F0_DECISION = {
+  status: "deferred_shell_first" as const,
+  decidedAtMyt: "2026-12-09 11:14 Asia/Kuala_Lumpur",
+  contractEntity: null as null | "prospek" | "hdj" | "mixed",
+  note:
+    "JY 未回合同主体。融合按「只定壳」推进：Command Hub 联邦壳可上，人事主档归属仍开放。",
+};
+
+/**
+ * F1 probe snapshot from this cloud agent (2026-12-09 Asia/Kuala_Lumpur).
+ * Marketing sites ≠ OS. Missing DNS on app/os/command subdomains = no named OS host yet.
+ */
+export const F1_PROBE = {
+  probedAtMyt: "2026-12-09 11:15 Asia/Kuala_Lumpur",
+  results: [
+    {
+      target: "http://127.0.0.1:8000/site",
+      outcome: "unreachable",
+      note: "Prospek handbook local entry — not available on this VM",
+    },
+    {
+      target: "https://hdjuav.com",
+      outcome: "200 marketing",
+      note: "GoDaddy site builder — not HDJ Department OS",
+    },
+    {
+      target: "https://app.hdjuav.com | os.hdjuav.com | command.hdjuav.com",
+      outcome: "DNS NXDOMAIN",
+      note: "No named HDJ OS host published",
+    },
+    {
+      target: "https://prospekcerah.com",
+      outcome: "200 public site",
+      note: "Not verified as Prospek Business AI / Laravel OS",
+    },
+    {
+      target: "https://app.prospekcerah.com",
+      outcome: "DNS NXDOMAIN",
+      note: "No named Prospek OS host published",
+    },
+  ],
+  acceptance: "F1 NOT MET — both OS need named HTTPS hosts before live deep-link",
+};
+
+export const SORS: SorEndpoint[] = [
+  {
+    id: "prospek",
+    label: "Prospek OS",
+    zh: "前景灿烂 · Business AI",
+    role: "Commercial + HR/books SoR",
+    marketingHost: "https://prospekcerah.com",
+    osHost: null,
+    localDevHint: "http://127.0.0.1:8000/site (handbook · unverified on this host)",
+    deepLinks: [
+      { label: "公司站", path: "/site", note: "LOCAL handbook" },
+      { label: "Admin", path: "/admin", note: "LOCAL handbook" },
+      { label: "AI Portal", path: "/portal/ai", note: "LOCAL handbook" },
+    ],
+    health: "unverified",
+    healthDetail: "本地入口曾见；正式 named host 与数据源仍待 Papu 核（资产归档 12-05）",
+    probedAtMyt: F1_PROBE.probedAtMyt,
+  },
+  {
+    id: "hdj",
+    label: "HDJ OS",
+    zh: "无人机 · Department Command",
+    role: "Ops lanes + Defence SoR",
+    marketingHost: "https://hdjuav.com",
+    osHost: null,
+    localDevHint: null,
+    deepLinks: [
+      { label: "总控", path: "/command", note: "await named host" },
+      { label: "线索", path: "/leads", note: "await named host" },
+      { label: "报价", path: "/quote", note: "JY-only path" },
+      { label: "军用闸门", path: "/defence", note: "JY grant only · omit for Staff" },
+    ],
+    health: "down",
+    healthDetail:
+      "11/30 HTTPS 500/连不上；本探针无 OS DNS；营销站 ≠ OS；Standing Rules：测试暂停至 JY 通知",
+    probedAtMyt: F1_PROBE.probedAtMyt,
+  },
+  {
+    id: "internal",
+    label: "Internal aggregate",
+    zh: "人事 · 财务 · 制度",
+    role: "Read aggregate over Prospek HR/Accounting + CEO OS",
+    marketingHost: null,
+    osHost: null,
+    localDevHint: null,
+    deepLinks: [
+      {
+        label: "CEO OS",
+        path: "https://docs.google.com/spreadsheets/d/12ktVj5-lbsGYqS1qKNeR9dTLddBDyCZ3Xijh9sVRmro/edit",
+        note: "Sheet verified exist · not live API",
+      },
+    ],
+    health: "stale",
+    healthDetail: "花名册来自 CEO OS 快照；账源 Bukku/主控表未接 API",
+    probedAtMyt: F1_PROBE.probedAtMyt,
+  },
+];
+
+/**
+ * Group Attention — aggregates only. Never a third task ledger.
+ * Each item carries owner + ownerRecordId so write proxies (F4) know where to POST.
+ */
+export const ATTENTION_SEED: AttentionItem[] = [
+  {
+    id: "att-prospek-mimos",
+    owner: "prospek",
+    kind: "jy_wait",
+    title: "MIMOS 会谈范围",
+    detail: "角色书面确认：土地 / 技术 / 租户？",
+    tone: "warn",
+    visibility: "all",
+    ownerRecordId: "fixture:prospek:action:mimos-scope",
+    verified: false,
+  },
+  {
+    id: "att-prospek-capital",
+    owner: "prospek",
+    kind: "jy_wait",
+    title: "资方条款一页纸",
+    detail: "金额 / 条件 / 期望回报 → 摘要待批",
+    tone: "warn",
+    visibility: "jy_only",
+    ownerRecordId: "fixture:prospek:action:capital-terms",
+    verified: false,
+  },
+  {
+    id: "att-prospek-liong",
+    owner: "prospek",
+    kind: "overdue",
+    title: "Liong 管线跟进逾期",
+    detail: "收果机/地块线索跟进 · DEMO seed",
+    tone: "danger",
+    visibility: "all",
+    ownerRecordId: "fixture:prospek:crm:overdue-cluster",
+    verified: false,
+  },
+  {
+    id: "att-hdj-quote",
+    owner: "hdj",
+    kind: "jy_wait",
+    title: "报价条件待拍板",
+    detail: "Quotation Forge · 金额永不进 Staff JSON",
+    tone: "warn",
+    visibility: "jy_only",
+    ownerRecordId: "fixture:hdj:quote:pending-jy",
+    verified: false,
+  },
+  {
+    id: "att-hdj-coord",
+    owner: "hdj",
+    kind: "overdue",
+    title: "HDJ 协调节点逾期",
+    detail: "Plan & Remind · OS 外看板应退役进此条",
+    tone: "danger",
+    visibility: "all",
+    ownerRecordId: "fixture:hdj:ops:coord-overdue",
+    verified: false,
+  },
+  {
+    id: "att-hdj-defence",
+    owner: "hdj",
+    kind: "defence",
+    title: "Defence grant locked",
+    detail: "Staff omit · 字节级 ACL · leak target = 0",
+    tone: "info",
+    visibility: "jy_only",
+    ownerRecordId: "fixture:hdj:defence:gate",
+    verified: true,
+  },
+  {
+    id: "att-sys-f1",
+    owner: "hdj",
+    kind: "system",
+    title: "HDJ OS named host missing",
+    detail: F1_PROBE.acceptance,
+    tone: "danger",
+    visibility: "all",
+    ownerRecordId: "fixture:shell:f1:hdj-host",
+    verified: true,
+  },
+  {
+    id: "att-sys-prospek-host",
+    owner: "prospek",
+    kind: "system",
+    title: "Prospek OS formal host unverified",
+    detail: "资产归档：正式入口及数据源仍待 Papu 核",
+    tone: "warn",
+    visibility: "all",
+    ownerRecordId: "fixture:shell:f1:prospek-host",
+    verified: true,
+  },
+];
+
+/** F3 identity contract — document only until Auth wired. */
+export const F3_IDENTITY = {
+  authOwner: "prospek" as const,
+  roles: ["jy", "manager", "staff"] as const,
+  companyContexts: ["prospek", "hdj", "blek"] as const,
+  defenceGrant: "hdj_second_gate",
+  rule: "Same account; company_context switches portal; Staff responses omit defence + JY-only amounts",
+};
+
+/** F4 write proxy contract — shell never becomes the ledger. */
+export const F4_WRITE_PROXY = {
+  rule: "Shell → owning OS API → owner id returned → Shell refresh Attention",
+  forbidden: ["shell_local_ledger", "duplicate_crm", "persist_defence_in_prospek_db"],
+  actions: [
+    { action: "assign_task", owner: "by_company_context" },
+    { action: "follow_up", owner: "by_company_context" },
+    { action: "approve_quote", owner: "hdj_or_prospek_brand" },
+    { action: "defence_unlock", owner: "hdj_only" },
+  ],
+};
+
+export const FUSION_PHASES = [
+  {
+    id: "F0",
+    title: "决策",
+    status: "partial" as const,
+    items: [
+      "壳融合 / SoR 联邦 — 已锁",
+      "员工签 HDJ 还是 Prospek — 仍开放（shell-first 默认）",
+      "HDJ OS 是否重新开测 — 仍开放",
+    ],
+  },
+  {
+    id: "F1",
+    title: "止血 · named host",
+    status: "blocked" as const,
+    items: [
+      "Prospek 正式 HTTPS 入口 + 数据源核验",
+      "HDJ OS 恢复可达（非营销站）",
+      "本探针：两边 OS host 均未发布",
+    ],
+  },
+  {
+    id: "F2",
+    title: "壳上线",
+    status: "in_progress" as const,
+    items: [
+      "三门户 + SoR 健康条",
+      "Attention 聚合（带 owner_system_id）",
+      "深链占位（host 未定时显示 stale，不另造看板）",
+    ],
+  },
+  {
+    id: "F3",
+    title: "身份统一",
+    status: "planned" as const,
+    items: [
+      "Prospek Auth SSO",
+      "company_context = prospek | hdj | blek",
+      "Staff leak harness 绿才过关",
+    ],
+  },
+  {
+    id: "F4",
+    title: "写代理",
+    status: "planned" as const,
+    items: ["派工/跟进/批准代理回 owner OS", "禁止壳本地当账本", "无双录"],
+  },
+  {
+    id: "F5",
+    title: "可选深合并",
+    status: "optional" as const,
+    items: ["仅 leak harness + 独立 schema 通过后评估", "默认不做"],
+  },
+];
+
+export function attentionForRole(
+  role: "jy" | "staff",
+  items: AttentionItem[] = ATTENTION_SEED,
+): AttentionItem[] {
+  if (role === "jy") return items;
+  return items.filter((i) => i.visibility === "all");
+}
+
+export function sorById(id: SorId): SorEndpoint {
+  const found = SORS.find((s) => s.id === id);
+  if (!found) throw new Error(`unknown SoR ${id}`);
+  return found;
+}
+
+export function resolveDeepLink(sor: SorEndpoint, path: string): string | null {
+  if (path.startsWith("http")) return path;
+  if (!sor.osHost) return null;
+  return `${sor.osHost.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+}

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart, LineChart } from "./charts";
 import {
-  BUILD_PHASES,
   CASH_13W_DEMO,
   COMPANIES,
   DC_PIPELINE_DEMO,
@@ -16,6 +15,19 @@ import {
   PROSPEK_LINES,
   PROSPEK_TEAM,
 } from "./data";
+import {
+  F0_DECISION,
+  F1_PROBE,
+  F3_IDENTITY,
+  F4_WRITE_PROXY,
+  FUSION_PHASES,
+  attentionForRole,
+  resolveDeepLink,
+  SORS,
+  type AttentionItem,
+  type Health,
+  type SorEndpoint,
+} from "./federation";
 
 type View = "gate" | "hub" | "prospek" | "hdj" | "internal";
 type Role = "jy" | "staff";
@@ -23,7 +35,22 @@ type ProspekTab = "overview" | "dc" | "harvester" | "team";
 type HdjTab = "overview" | "lanes" | "projects" | "defence";
 type InternalTab = "overview" | "people" | "finance" | "system";
 
-const FIXTURE_ID = "p0-fixture-unverified-2026-11-29";
+const FIXTURE_ID = "federation-shell-2026-12-09";
+
+function healthLabel(h: Health): string {
+  switch (h) {
+    case "live":
+      return "LIVE";
+    case "stale":
+      return "STALE";
+    case "down":
+      return "DOWN";
+    case "marketing_only":
+      return "MARKETING";
+    default:
+      return "UNVERIFIED";
+  }
+}
 
 function ProspekLogo() {
   return (
@@ -174,8 +201,8 @@ function Gate({ onEnter }: { onEnter: (name: string) => void }) {
           公司真相
         </h1>
         <p>
-          一个入口进三家实体：Prospek Cerah、HDJ、Internal（人事财务与集团台账）。
-          点门户深入，数字标 DEMO 的尚未接真数据。
+          一个壳、两套真相源：Prospek OS（商业/人事/账）与 HDJ OS（车道/Defence），
+          Internal 只读聚合。点门户深入；SoR 挂了显示 stale，不另造账本。
         </p>
         <input
           className="gate-input"
@@ -201,14 +228,122 @@ function Gate({ onEnter }: { onEnter: (name: string) => void }) {
   );
 }
 
-function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void }) {
+function SorHealthStrip() {
+  return (
+    <div className="sor-strip" aria-label="Source of truth health">
+      {SORS.map((s) => (
+        <div className="sor-pill" data-health={s.health} key={s.id}>
+          <span className="sor-name">{s.label}</span>
+          <span className="sor-health">{healthLabel(s.health)}</span>
+          <span className="sor-detail">{s.healthDetail}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AttentionBoard({ role }: { role: Role }) {
+  const items = useMemo(() => attentionForRole(role), [role]);
+  return (
+    <section className="attention-board">
+      <div className="attention-head">
+        <h2>Group Attention</h2>
+        <p>聚合待办 · 每条带 owner SoR · 不另造第三套任务库</p>
+      </div>
+      <div className="attention-list">
+        {items.map((item) => (
+          <AttentionRow key={item.id} item={item} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function AttentionRow({ item }: { item: AttentionItem }) {
+  return (
+    <div className="attention-row" data-tone={item.tone}>
+      <div className="attention-main">
+        <div className="attention-title">
+          <span className={`owner-chip owner-${item.owner}`}>{item.owner}</span>
+          {item.title}
+          {!item.verified ? <span className="verify-chip demo">DEMO</span> : null}
+          {item.visibility === "jy_only" ? <span className="verify-chip jy">JY</span> : null}
+        </div>
+        <div className="attention-detail">{item.detail}</div>
+        <div className="attention-meta">
+          <code>{item.ownerRecordId}</code>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DeepLinkPanel({ sor }: { sor: SorEndpoint }) {
+  return (
+    <div className="deeplink-panel">
+      <div className="deeplink-head">
+        <strong>SoR 深链</strong>
+        <span data-health={sor.health}>{healthLabel(sor.health)}</span>
+      </div>
+      <p className="deeplink-note">{sor.healthDetail}</p>
+      {!sor.osHost ? (
+        <div className="callout warn">
+          Named OS host 未发布。壳显示 stale / down，不另开 OS 外看板。营销站：{" "}
+          {sor.marketingHost ? (
+            <a href={sor.marketingHost} target="_blank" rel="noreferrer">
+              {sor.marketingHost}
+            </a>
+          ) : (
+            "—"
+          )}
+          {sor.localDevHint ? (
+            <>
+              <br />
+              Local handbook: <code>{sor.localDevHint}</code>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="deeplink-grid">
+        {sor.deepLinks.map((link) => {
+          const href = resolveDeepLink(sor, link.path);
+          return href ? (
+            <a className="deeplink" key={link.label} href={href} target="_blank" rel="noreferrer">
+              <span>{link.label}</span>
+              <small>{link.note}</small>
+            </a>
+          ) : (
+            <div className="deeplink disabled" key={link.label} title="OS host missing">
+              <span>{link.label}</span>
+              <small>{link.note} · host missing</small>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Hub({
+  onOpen,
+  role,
+}: {
+  onOpen: (v: Exclude<View, "gate" | "hub">) => void;
+  role: Role;
+}) {
   return (
     <div className="hub">
       <div className="hub-hero">
-        <div className="eyebrow">All holdings · one glance</div>
+        <div className="eyebrow">Federated shell · two SoRs · one phone</div>
         <h1>Command Hub</h1>
-        <p>点进发光门户，进入 Prospek / HDJ / Internal。</p>
+        <p>点进发光门户。读写各回原主；Defence 永不进商业库。</p>
       </div>
+
+      <div className="f0-banner" role="status">
+        <strong>F0</strong> {F0_DECISION.note}
+      </div>
+
+      <SorHealthStrip />
 
       <div className="portal-grid">
         <button className="portal-card prospek" type="button" onClick={() => onOpen("prospek")}>
@@ -218,10 +353,10 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
           <h2>Prospek Cerah</h2>
           <div className="zh">{COMPANIES.prospek.zh} · {COMPANIES.prospek.legal}</div>
           <div className="blurb">
-            带电地块前端开发 + 棕榈收果机。点进去看业务线、DEMO 漏斗、团队与 180 天动作。
+            商业 SoR：带电地块 + 收果机 + 集团人事/账底座。点进门户，深链等 named host。
           </div>
           <div className="portal-meta">
-            <span className="tag live">Logo glow</span>
+            <span className="tag live">SoR</span>
             <span className="tag">DC Land</span>
             <span className="tag">Harvester</span>
           </div>
@@ -235,12 +370,12 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
           <h2>HDJ Drone</h2>
           <div className="zh">{COMPANIES.hdj.zh} · {COMPANIES.hdj.legal}</div>
           <div className="blurb">
-            工业清洗优先的 Department Command：线索、方案、机型、报价、计划与军用闸门。
+            作战 SoR：七车道 + Defence ACL。OS 挂了显示 DOWN，不把民用看板做成永久真相。
           </div>
           <div className="portal-meta">
             <span className="tag amber">7 lanes</span>
             <span className="tag">Defence ACL</span>
-            <span className="tag">IIUM / Import</span>
+            <span className="tag">omit Staff</span>
           </div>
           <div className="enter-hint">Enter portal →</div>
         </button>
@@ -252,16 +387,18 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
           <h2>Internal</h2>
           <div className="zh">人事 · 财务 · 集团制度 · {COMPANIES.blek.short}</div>
           <div className="blurb">
-            CEO OS 花名册、13 周现金 DEMO、00–09 文件夹地图，以及以后接你另一套 accounting/HR 系统的壳。
+            只读聚合：CEO OS 花名册 + 未来 Prospek HR/Accounting API。合同主体 F0 仍开放。
           </div>
           <div className="portal-meta">
             <span className="tag copper">HR</span>
             <span className="tag">Cash</span>
-            <span className="tag">SOP index</span>
+            <span className="tag">aggregate</span>
           </div>
           <div className="enter-hint">Enter portal →</div>
         </button>
       </div>
+
+      <AttentionBoard role={role} />
 
       <div className="pulse-strip">
         {HUB_PULSE.map((p) => (
@@ -286,11 +423,13 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
       </div>
 
       <details className="build-details">
-        <summary>落地路径 P0 → P1 → P2</summary>
+        <summary>融合阶段 F0 → F5 · 身份/写代理契约</summary>
         <div className="phase-grid">
-          {BUILD_PHASES.map((ph) => (
-            <div className="phase" key={ph.id}>
-              <div className="id">{ph.id}</div>
+          {FUSION_PHASES.map((ph) => (
+            <div className="phase" key={ph.id} data-status={ph.status}>
+              <div className="id">
+                {ph.id} · {ph.status}
+              </div>
               <h4>{ph.title}</h4>
               <ul>
                 {ph.items.map((it) => (
@@ -300,6 +439,25 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
             </div>
           ))}
         </div>
+        <div className="contract-block">
+          <h4>F1 probe</h4>
+          <p>{F1_PROBE.acceptance}</p>
+          <ul>
+            {F1_PROBE.results.map((r) => (
+              <li key={r.target}>
+                <code>{r.target}</code> — {r.outcome}. {r.note}
+              </li>
+            ))}
+          </ul>
+          <h4>F3 identity</h4>
+          <p>
+            Auth={F3_IDENTITY.authOwner} · roles={F3_IDENTITY.roles.join("|")} · company_context=
+            {F3_IDENTITY.companyContexts.join("|")} · {F3_IDENTITY.rule}
+          </p>
+          <h4>F4 write proxy</h4>
+          <p>{F4_WRITE_PROXY.rule}</p>
+          <p>Forbidden: {F4_WRITE_PROXY.forbidden.join(", ")}</p>
+        </div>
       </details>
     </div>
   );
@@ -307,13 +465,14 @@ function Hub({ onOpen }: { onOpen: (v: Exclude<View, "gate" | "hub">) => void })
 
 function ProspekPortal() {
   const [tab, setTab] = useState<ProspekTab>("overview");
+  const sor = SORS.find((s) => s.id === "prospek")!;
   return (
     <div className="portal-page">
       <div className="portal-header">
         <div>
           <h1>Prospek Cerah</h1>
           <div className="sub">
-            前景灿烂 · 两条在做产线：带电地块（不做机房运营）与收果机。火宝/关爱机器人已暂停。
+            商业 SoR · 两条在做产线：带电地块（不做机房运营）与收果机。火宝/关爱机器人已暂停。
           </div>
           <div className="legal-line">
             {COMPANIES.prospek.legal} · {COMPANIES.prospek.reg}
@@ -321,6 +480,8 @@ function ProspekPortal() {
         </div>
         <ProspekLogo />
       </div>
+
+      <DeepLinkPanel sor={sor} />
 
       <div className="tabs">
         {(
@@ -464,6 +625,7 @@ function ProspekPortal() {
 function HdjPortal({ role }: { role: Role }) {
   const [tab, setTab] = useState<HdjTab>("overview");
   const [lane, setLane] = useState(HDJ_LANES[0].id);
+  const sor = SORS.find((s) => s.id === "hdj")!;
   const lanes = useMemo(
     () => (role === "staff" ? HDJ_LANES.filter((l) => l.id !== "defence") : HDJ_LANES),
     [role],
@@ -488,7 +650,7 @@ function HdjPortal({ role }: { role: Role }) {
         <div>
           <h1>HDJ Command</h1>
           <div className="sub">
-            Department OS · 工业清洗无人机优先 · Staff 永远看不到 JY-only 与军用明文。
+            作战 SoR · 工业清洗优先 · Staff 永远看不到 JY-only 与军用明文。
           </div>
           <div className="legal-line">
             {COMPANIES.hdj.legal} · {COMPANIES.hdj.reg} · {COMPANIES.hdj.email}
@@ -499,8 +661,10 @@ function HdjPortal({ role }: { role: Role }) {
         </div>
       </div>
 
+      <DeepLinkPanel sor={sor} />
+
       {role === "staff" ? (
-        <div className="callout warn">Staff 视图：Defence 车道与军用闸门已从响应中省略（P0 模拟 API omit）。</div>
+        <div className="callout warn">Staff 视图：Defence 车道与军用闸门已从响应中省略（API omit · 不发送再隐藏）。</div>
       ) : null}
 
       <div className="tabs">
@@ -634,6 +798,7 @@ function HdjPortal({ role }: { role: Role }) {
 
 function InternalPortal({ role }: { role: Role }) {
   const [tab, setTab] = useState<InternalTab>("overview");
+  const sor = SORS.find((s) => s.id === "internal")!;
   const tabs =
     role === "staff"
       ? ([["overview", "总览"], ["people", "人事"], ["system", "制度地图"]] as const)
@@ -649,8 +814,8 @@ function InternalPortal({ role }: { role: Role }) {
         <div>
           <h1>Internal</h1>
           <div className="sub">
-            集团内部真相层：人、钱、制度目录，以及以后接入你现有 accounting / HR 系统的位置。含{" "}
-            {COMPANIES.blek.short} 编制。账源候选：Bukku 或会计师 SQL（P1 确认）。
+            只读聚合层：人、钱、制度目录。人事主档归属等 F0 合同主体；账源候选 Bukku / 主控表。含{" "}
+            {COMPANIES.blek.short} 编制。
           </div>
           <div className="legal-line">
             Shared address · {COMPANIES.prospek.address}
@@ -660,6 +825,8 @@ function InternalPortal({ role }: { role: Role }) {
           IN
         </div>
       </div>
+
+      <DeepLinkPanel sor={sor} />
 
       {role === "staff" ? (
         <div className="callout warn">Staff 视图：财务 DEMO 与利润分享字段已省略。</div>
@@ -821,7 +988,7 @@ export default function App() {
           }}
         />
       )}
-      {view === "hub" && <Hub onOpen={setView} />}
+      {view === "hub" && <Hub onOpen={setView} role={role} />}
       {view === "prospek" && <ProspekPortal />}
       {view === "hdj" && <HdjPortal role={role} />}
       {view === "internal" && <InternalPortal role={role} />}

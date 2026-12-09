@@ -177,20 +177,21 @@ export const GROUP_FOLDERS = [
   { code: "09", name: "PDF手册与批准版本" },
 ];
 
+/** @deprecated Prefer FUSION_PHASES from ./federation — kept for portal copy fallback */
 export const BUILD_PHASES = [
   {
-    id: "P0",
-    title: "交互原型（本看板）",
-    items: ["Hub 三门户", "发光品牌入口", "DEMO 图表", "信息架构可点穿"],
+    id: "F0–F2",
+    title: "壳联邦（进行中）",
+    items: ["一个老板入口", "两套 SoR", "Attention 聚合 · 不并库"],
   },
   {
-    id: "P1",
-    title: "接真数据",
-    items: ["Prospek OS API / 导出", "CEO OS Sheet 只读同步", "Drive 文件夹深链", "13 周现金真实源"],
+    id: "F3–F4",
+    title: "身份 + 写代理",
+    items: ["Prospek Auth SSO", "company_context", "写入回各自 OS"],
   },
   {
-    id: "P2",
-    title: "权限与运营",
-    items: ["JY vs Staff ACL", "HDJ Defence Gate 继承", "审批队列", "手机 PWA 常驻"],
+    id: "F5",
+    title: "可选深合并",
+    items: ["Defence 隔离证明后才谈", "默认不做"],
   },
 ];
