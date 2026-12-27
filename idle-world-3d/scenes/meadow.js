@@ -968,7 +968,9 @@ export default {
         this.age = 0;
         this.glowK = 0; this.fadeT = 0;
         this.slot = -1;   // grass-press slot (see updateWind)
-        this.glow = fx.glow('#ffd49a', 1.1, 0.9);
+        // a warm marker over the offering: small, so at night (higher exposure, lower bloom threshold) it is a glint
+        // over the tofu, not a metre-wide blurred orb hanging in the grass
+        this.glow = fx.glow('#ffd49a', 0.6, 0.9);
         this.glow.material.depthTest = false;
         this.glow.renderOrder = 9;
         this.glow.position.copy(pos).y += 0.25;
@@ -999,7 +1001,7 @@ export default {
         this.fadeT += dt;
         this.mesh.scale.setScalar(Math.max(damp(this.mesh.scale.x, 0, 10, dt), 0.001));
         this.glowK = damp(this.glowK, 0, 8, dt);
-        this.glow.material.opacity = 0.5 * this.glowK;
+        this.glow.material.opacity = 0.5 * this.glowK * (1 - 0.45 * world.night);
         if (this.fadeT < 0.5) return false;
         this.release();
         return true;
@@ -1023,7 +1025,7 @@ export default {
         // glow strength eases between falling / landed / being eaten (and in at spawn) instead of stepping
         const gk = (this.landed ? 1 : 0.6) * (this.claimed && this.claimed.state === 'eat' ? 0.35 : 1);
         this.glowK = damp(this.glowK, gk, 5, dt);
-        this.glow.material.opacity = (0.5 + 0.18 * Math.sin(t * 3)) * this.glowK;
+        this.glow.material.opacity = (0.5 + 0.18 * Math.sin(t * 3)) * this.glowK * (1 - 0.45 * world.night);
         this.glow.position.set(this.pos.x, this.pos.y + 0.22 + Math.sin(t * 2) * 0.03, this.pos.z);
         if (this.age > 90 && !this.claimed) this.kill(true);
       }

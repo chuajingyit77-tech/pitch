@@ -216,7 +216,8 @@ function createClouds(env, rng) {
         float litM = smoothstep(-0.45, 0.85, dot(n, uMoonDir)) * rel;
         vec3 col = uShade + (uLit - uShade) * litS * (1.0 - uMoonW) + (uLitMoon - uShade) * litM * uMoonW;
         col *= 0.86 + 0.24 * tx.g;
-        float fs = pow(max(dot(-fwd, uSunDir), 0.0), 7.0);
+        // forward scattering toward the sun by day, toward the moon by night (a silver lining)
+        float fs = mix(pow(max(dot(-fwd, uSunDir), 0.0), 7.0), pow(max(dot(-fwd, uMoonDir), 0.0), 7.0), uMoonW);
         col += uRim * fs * (1.0 - tx.r) * 1.8;
         float d = length(vPos - cameraPosition);
         col = mix(col, uHaze, smoothstep(300.0, 1900.0, d) * 0.5);

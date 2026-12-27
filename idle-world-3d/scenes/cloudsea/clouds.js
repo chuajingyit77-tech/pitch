@@ -185,12 +185,21 @@ void main(){
   // Thick-cloud shading: brightness comes mostly from depth in the deck and sun visibility,
   // the surface normal only nudges it (a cloud is not a hard surface).
   float depth = smoothstep(0.08, 0.9, hn);
-  float ndl = dot(N, L);
-  float soft = clamp((ndl + 0.55) / 1.55, 0.0, 1.0);
+  // With the sun high the light falls straight down the billows and the deck washed out to one flat white field
+  // by day. The sun's shaping uses a steeper copy of the normal by day (the billows' flanks turn from a high sun far
+  // more than the gentle height field says), and the hollows between the billows, lit only by the blue sky above,
+  // sink into a cool shade.
+  // For that shaping only, a sun overhead is taken as standing no higher than ~27 degrees in its own direction.
+  vec3 Ns = normalize(vec3(-gw.x * (1.0 + 2.5 * uDay), 1.0, -gw.y * (1.0 + 2.5 * uDay)));
+  vec3 Ld = normalize(vec3(L.x, mix(L.y, min(L.y, 0.45), uDay), L.z));
+  float ndl = dot(Ns, Ld);
+  float soft = clamp((ndl + mix(0.55, 0.2, uDay)) / mix(1.55, 1.2, uDay), 0.0, 1.0);
   float lit = sh * mix(0.58, 1.0, soft) * mix(0.55, 1.0, depth);
   vec3 shadowC = uAmbient * mix(0.5, 1.0, depth) + uBounce * 0.1;
   vec3 litC = uAmbient * 0.7 + uLightCol * 1.05;
   vec3 col = mix(shadowC, litC, lit);
+  float hollow = 1.0 - smoothstep(0.04, 0.8, hn);
+  col *= mix(vec3(1.0), vec3(0.6, 0.67, 0.84), hollow * uDay * (1.0 - uGolden * 0.6) * 0.85);
   float VL = dot(-V, L);
   // forward scattering glow toward the sun and thin bright rims on the tops
   float rimT = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);

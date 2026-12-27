@@ -1613,6 +1613,8 @@ $('schoolForgetYes').addEventListener('click', async () => {
     : r.error === 'net' ? '连不上网络，没能连上公司学习，请稍后再打开这个链接' : '这个链接里的码已经用完或过期了，请向管理员要一个新的'));
 })();
 
+// the engine started: the boot watchdog in index.html may try again in a later session
+try { sessionStorage.removeItem('qijing-boot-retry'); } catch (e) {}
 window.__idle = {
   ready: null, sceneId: null, error: null,
   enterWorld, feedAt, feedHandful, addResident,

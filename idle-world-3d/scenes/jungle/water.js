@@ -329,9 +329,14 @@ export function buildWaterfall(shared, q) {
         float wrap = max(dot(N, uLightDirW) * 0.5 + 0.5, 0.0);
         float back = pow(max(dot(-V, uLightDirW), 0.0), 4.0) * 1.2;
         vec3 lit = uAmb * 1.0 + uLightCol * cookie * (wrap * 0.55 + back * 0.8) * smoothstep(-0.1, 0.1, uLightDirW.y + 0.15);
+        // Falling water is bright, but not a lamp: the sun used to light the sheet to 3-4x white, so it clipped to one
+        // blown-out pillar and bloomed. Compress the light it takes (a soft knee, the same at any exposure) so the
+        // streaks, packets and the darker water between them still read in full sun.
+        float lum = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+        lit *= 1.0 / (1.0 + 0.45 * max(lum - 0.6, 0.0));
         vec3 col = base * lit;
-        // moonlight sheen on the streaks at night
-        col += vec3(0.55, 0.72, 0.95) * uMoon * pow(white, 3.0) * (0.6 + 0.4 * sin(tau * 9.0 - uMoonPh + s * 20.0));
+        // moonlight sheen on the streaks at night (kept under the night's bloom threshold: it glowed like a neon tube)
+        col += vec3(0.55, 0.72, 0.95) * uMoon * 0.42 * pow(white, 3.0) * (0.6 + 0.4 * sin(tau * 9.0 - uMoonPh + s * 20.0));
         col = jgFog(col, vWorldP);
         gl_FragColor = vec4(col, alpha);
       }`,
@@ -407,6 +412,8 @@ export function buildMist(shared, puffTex, q, rng, { count = 70, origin, spread 
         float cookie = jgCookie(vWorldP);
         float fwd = pow(max(dot(-V, uLightDirW), 0.0), 3.0);
         vec3 col = uAmb * 1.25 + uLightCol * cookie * (0.35 + fwd * 1.4) * smoothstep(-0.1, 0.1, uLightDirW.y + 0.15);
+        // the same soft knee as the falls: sunlit spray piled up into a blown-out white block at the foot of the falls
+        col *= 1.0 / (1.0 + 0.45 * max(dot(col, vec3(0.2126, 0.7152, 0.0722)) - 0.6, 0.0));
         col = jgFog(col, vWorldP);
         gl_FragColor = vec4(col, a);
       }`,
@@ -463,6 +470,7 @@ export function buildSplash(shared, spriteTex, q, rng, { count = 260, origin } =
         if (a < 0.01) discard;
         float cookie = jgCookie(vWorldP);
         vec3 col = uAmb * 1.6 + uLightCol * cookie * 0.9;
+        col *= 1.0 / (1.0 + 0.45 * max(dot(col, vec3(0.2126, 0.7152, 0.0722)) - 0.6, 0.0));
         gl_FragColor = vec4(jgFog(col, vWorldP), a);
       }`,
     transparent: true,

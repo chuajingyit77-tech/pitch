@@ -17,6 +17,9 @@ import { createAtmos } from './island/atmos.js';
 import { createSeabirds } from './island/seabirds.js';
 import { createFlyingFish } from './island/flyingfish.js';
 import { Dolphin } from './island/guardian.js';
+// The night sky as the sky shader draws it is far brighter and greyer than the horizon colour the sea fades into;
+// the moonlit clouds take their tone from that colour's brightness (tuned against the sky behind them at night)
+const CLOUD_NIGHT_SKY = 10.0;
 
 export default {
   id: 'island',
@@ -245,7 +248,20 @@ export default {
       cu.uShade.value.copy(s.skyAmbient).multiplyScalar(0.55 * s.ambientIntensity).lerp(C.tmp.copy(s.horizon).multiplyScalar(0.55), 0.35);
       if (golden > 0) cu.uShade.value.lerp(C.tmp.setRGB(0.42, 0.26, 0.36), golden * 0.5);
       cu.uShade.value.multiplyScalar(1 - night * 0.2).add(C.tmp.copy(C.moon).multiplyScalar(0.035 * night));
-      cu.uRim.value.copy(C.sunCol).multiplyScalar(sunI * 0.45 + 0.02);
+      // moonlit clouds: at night a cloud is a little brighter than the sky behind it, silver toward the moon, never
+      // the dark ink blots the day's shading left against the glowing night sky. Their shade sits at the sky's own
+      // tone near the horizon, their lit side a step above it.
+      // Only once the dusk colours have gone: a sunset sky still lights its clouds as it always did.
+      const nightClouds = smoothstep(0.55, 0.95, night);
+      if (nightClouds > 0) {
+        // the hue of the sky at the horizon, half greyed (the night sky reads far greyer than it), at its brightness
+        const hl = C.horizon.r * 0.2126 + C.horizon.g * 0.7152 + C.horizon.b * 0.0722;
+        C.tmp.setRGB(hl, hl, hl).lerp(C.horizon, 0.35).multiplyScalar(CLOUD_NIGHT_SKY);
+        cu.uShade.value.lerp(C.tmp, nightClouds);
+        C.tmp.multiplyScalar(1.4).add(C.tmp2.copy(C.moon).multiplyScalar(0.14));
+        cu.uLitMoon.value.lerp(C.tmp, nightClouds);
+      }
+      cu.uRim.value.copy(C.sunCol).multiplyScalar(sunI * 0.45 + 0.02).add(C.tmp.copy(C.moon).multiplyScalar(0.3 * smoothstep(0.55, 0.95, night)));
       cu.uHaze.value.copy(C.horizon);
       cu.uOpacity.value = lerp(1, 0.6, night);
 

@@ -526,6 +526,16 @@ body.talking .hud,body.talking .clock,body.talking .title-card{opacity:0;pointer
     var m = document.getElementById('veilMsg'), sp = document.querySelector('#veil .spin');
     if (m) m.textContent = '3D 引擎没有加载成功：请确认能访问 cdn.jsdelivr.net。iPad / iPhone 需要 iPadOS / iOS 14 或更新；电脑请用最新版 Chrome、Edge 或 Safari';
     if (sp) sp.hidden = true;
+    // A screen that stays on by itself (the iPad on its shelf) tries again on its own: most often the network was
+    // not up yet when it started. A few tries a session, a minute apart, so a real fault does not reload forever.
+    var tries = 0;
+    try { tries = +(sessionStorage.getItem('qijing-boot-retry') || 0); } catch (e) {}
+    if (tries < 5) setTimeout(function () {
+      if (window.__idle) return;
+      try { sessionStorage.setItem('qijing-boot-retry', String(tries + 1)); } catch (e) {}
+      if (m) m.textContent = '正在重新连接…';
+      location.reload();
+    }, 60000);
   }, 30000);
 </script>
 </body>

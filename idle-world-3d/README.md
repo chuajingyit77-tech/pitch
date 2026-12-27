@@ -141,6 +141,9 @@ To set the iPad up:
 3. Optional: Settings → Accessibility → Guided Access (triple-click the side or Home button to start)
    keeps it locked to the world.
 
+If the world has not started 30 seconds after the page opened (most often the network was not up yet when the iPad
+woke), the page says so and tries again by itself a minute later, up to five times in a row.
+
 iPads and phones use the `low` tier: fewer creatures and plants, no shadows, and a picture of about
 1.2 megapixels that adapts to what the device sustains at 60 fps (see Quality above). Every 15 minutes
 the page checks `version.json`. When a new build has been pushed, it reloads by itself during
